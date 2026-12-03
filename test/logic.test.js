@@ -1,0 +1,74 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as L from '../public/logic.js';
+
+const labels = [{ id: 'w', name: 'work' }, { id: 'u', name: 'urgent' }];
+const n = (id, ls = [], x = {}) => L.makeNote({ id, title: id, labels: ls, ...x });
+const notes = [n('both', ['w', 'u']), n('work', ['w']), n('urgent', ['u']), n('none'),
+  n('hid', ['w'], { hidden: true }), n('arch', ['w'], { archived: true }), n('bin', ['w'], { trashed: 5, hidden: true })];
+const ids = (s, q, e) => L.selectNotes(notes, labels, { ...L.DEFAULTS, ...s }, q, e).shown.map(x => x.id).sort();
+
+test('focus mode shows nothing until a label is selected; off shows all', () => {
+  assert.deepEqual(ids({}), []);
+  assert.deepEqual(ids({ focus: false }), ['both', 'none', 'urgent', 'work']);
+});
+test('label combinations: all, any, unlabeled', () => {
+  assert.deepEqual(ids({ selected: ['w'] }), ['both', 'work']);
+  assert.deepEqual(ids({ selected: ['w', 'u'] }), ['both']);
+  assert.deepEqual(ids({ selected: ['w', 'u'], match: 'any' }), ['both', 'urgent', 'work']);
+  assert.deepEqual(ids({ selected: [L.UNLABELED] }), ['none']);
+});
+test('conceal switch controls hidden notes globally; trash always shows everything', () => {
+  assert.deepEqual(ids({ selected: ['w'], conceal: false }), ['both', 'hid', 'work']);
+  assert.deepEqual(ids({ view: 'archive' }), ['arch']);
+  assert.deepEqual(ids({ view: 'trash' }), ['bin']);
+});
+test('sticky accumulates and toggles; non-sticky replaces', () => {
+  let s = L.clickLabel(L.DEFAULTS, 'w');
+  s = L.clickLabel(s, 'u');
+  assert.deepEqual(s.selected, ['w', 'u']);
+  assert.deepEqual(L.clickLabel(s, 'w').selected, ['u']);
+  assert.deepEqual(L.clickLabel({ ...s, sticky: false }, 'w').selected, ['w']);
+  assert.deepEqual(L.clickLabel(s, L.UNLABELED).selected, [L.UNLABELED]);
+  const any = L.clickLabel({ ...s, match: 'any' }, L.UNLABELED);
+  assert.equal(any.selected.length, 3);
+  assert.deepEqual(L.setMatch(any, 'all').selected, ['w', 'u']);
+  assert.deepEqual(L.clickLabel({ ...s, view: 'archive' }, 'w').selected, ['w', 'u']);
+});
+test('search stays in view, reports matches elsewhere, never reveals hidden ones', () => {
+  const r = L.selectNotes(notes, labels, { ...L.DEFAULTS, selected: ['u'] }, 'work');
+  assert.deepEqual(r.shown.map(x => x.id), ['both']);
+  assert.equal(r.elsewhere, 2); // work, arch
+  assert.deepEqual(ids({ selected: ['u'] }, 'work', true), ['arch', 'both', 'work']);
+});
+test('new notes inherit real selected labels', () => {
+  assert.deepEqual(L.labelsForNewNote({ ...L.DEFAULTS, selected: ['w', L.UNLABELED] }), ['w']);
+});
+test('settings drop deleted labels and bad values', () => {
+  assert.deepEqual(L.cleanSettings({ selected: ['w', 'gone'], match: 'x', focus: 'no' }, labels), { ...L.DEFAULTS, selected: ['w'] });
+  assert.deepEqual(L.cleanSettings(null, labels), L.DEFAULTS);
+});
+test('Takeout import maps fields, reuses labels, and is repeatable', () => {
+  const json = { title: 'Buy', isTrashed: false, isPinned: true, isArchived: false, color: 'CERULEAN',
+    userEditedTimestampUsec: 2000000000, createdTimestampUsec: 1000000000,
+    listContent: [{ text: 'milk', isChecked: true }], labels: [{ name: 'Work' }, { name: 'shop' }], attachments: [{}] };
+  const files = [{ name: 'Buy.json', json }, { name: 'Labels.json', json: { x: 1 } }];
+  const p = L.planImport(files, [], labels);
+  assert.equal(p.notes.length, 1);
+  assert.deepEqual(p.labels.map(l => l.name), ['shop']);
+  assert.deepEqual(p.notes[0].labels, ['w', p.labels[0].id]);
+  assert.deepEqual(p.notes[0].items, [{ text: 'milk', done: true }]);
+  assert.equal(p.notes[0].color, 'cerulean');
+  assert.equal(p.notes[0].created, 1000000);
+  assert.deepEqual([p.unreadable, p.attachments], [1, 1]);
+  const again = L.planImport(files, p.notes, [...labels, ...p.labels]);
+  assert.deepEqual([again.notes.length, again.skipped, again.labels.length], [0, 1, 0]);
+});
+test('backup restores into an empty app with labels remapped', () => {
+  const json = JSON.parse(JSON.stringify({ app: 'focus-notes', notes, labels }));
+  const p = L.planImport([{ name: 'b.json', json }], [], []);
+  assert.equal(p.notes.length, notes.length);
+  const both = p.notes.find(x => x.id === 'both');
+  assert.deepEqual(both.labels, p.labels.map(l => l.id));
+  assert.equal(p.notes.find(x => x.id === 'hid').hidden, true);
+});

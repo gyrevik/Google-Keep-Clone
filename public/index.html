@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Focus Notes</title>
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="icon.svg">
+<link rel="manifest" href="app.webmanifest">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <button class="icon" id="menuBtn" aria-label="Toggle sidebar"></button>
+  <h1>Focus Notes</h1>
+  <input id="search" type="search" placeholder="Search this view" aria-label="Search this view" autocomplete="off">
+</header>
+<div id="layout">
+  <aside id="side" aria-label="Sidebar"></aside>
+  <main id="main"></main>
+</div>
+<dialog id="editor" aria-label="Edit note"></dialog>
+<dialog id="labelsDlg" aria-label="Edit labels"></dialog>
+<div id="toast" role="status" hidden></div>
+<input id="file" type="file" accept=".json,application/json" multiple hidden>
+<script type="module" src="app.js"></script>
+</body>
+</html>

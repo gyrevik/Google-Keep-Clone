@@ -1,0 +1,1 @@
+{ "version": "0.0.1", "configurations": [{ "name": "focus-notes", "runtimeExecutable": "node", "runtimeArgs": ["serve.mjs"], "port": 4747 }] }

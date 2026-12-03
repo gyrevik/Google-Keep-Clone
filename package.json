@@ -1,0 +1,7 @@
+{
+  "name": "focus-notes",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "node serve.mjs", "test": "node --test" }
+}
