@@ -82,9 +82,10 @@ dialog::backdrop { background: #0007; }
 #editor .item input[type=checkbox] { margin: 0; }
 #editor :is(.title, textarea, .item input:not([type=checkbox])) { outline: none; }
 .foot { display: flex; justify-content: space-between; align-items: end; }
-#labelsDlg { width: min(380px, calc(100vw - 24px)); }
-#labelsDlg h2 { font-size: 16px; color: var(--fg); margin: 0 0 10px; }
-#labelsDlg .foot { justify-content: end; margin-top: 10px; }
+:is(#labelsDlg, #syncDlg) { width: min(380px, calc(100vw - 24px)); }
+:is(#labelsDlg, #syncDlg) h2 { font-size: 16px; color: var(--fg); margin: 0 0 10px; }
+:is(#labelsDlg, #syncDlg) .foot { justify-content: end; margin-top: 10px; }
+.bad, .nav .count.bad { color: light-dark(#c5221f, #f28b82); }
 .row { display: flex; gap: 4px; align-items: center; margin: 4px 0; }
 .row input { border-bottom: 1px solid var(--line) !important; padding: 5px; }
 
@@ -115,5 +116,6 @@ dialog::backdrop { background: #0007; }
   aside { position: absolute; inset: 0 auto 0 0; z-index: 5; box-shadow: 4px 0 16px #0004; }
   #search { margin-left: 0; }
   h1 { display: none; }
+  input:not([type=checkbox]), textarea { font-size: 16px; } /* smaller makes iPhones zoom in */
   main { padding: 14px 12px 80px; }
 }

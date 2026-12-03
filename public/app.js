@@ -1,11 +1,14 @@
 import * as L from './logic.js';
 import * as store from './store.js';
+import { createSync, getKey, cleanKey } from './sync.js';
+import { conflictCopy, mergeDuplicateLabels } from './merge.js';
 
 const $ = id => document.getElementById(id);
-const [main, side, search, editor, labelsDlg, toastEl, file] = ['main', 'side', 'search', 'editor', 'labelsDlg', 'toast', 'file'].map($);
+const [main, side, search, editor, labelsDlg, syncDlg, toastEl, file] = ['main', 'side', 'search', 'editor', 'labelsDlg', 'syncDlg', 'toast', 'file'].map($);
 const channel = new BroadcastChannel('focus-notes');
 let notes = [], labels = [], s = { ...L.DEFAULTS };
 let everywhere = false; // search results from outside the current view
+let syncStatus = { state: 'off', message: 'Off' };
 let ed = null; // the open editor: { note (draft), isNew, dirty, timer }
 
 /* ---------- DOM helpers (text is always set as text, never as HTML) ---------- */
@@ -33,6 +36,7 @@ const PATHS = {
   color: 'M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.500 6-11 6-11z',
   list: 'M4 5h4v4H4zM4 15h4v4H4zM12 7h8M12 17h8',
   x: 'M6 6l12 12M18 6 6 18',
+  sync: 'M4 11a8 8 0 0 1 14-4l2 2M20 4v5h-5M20 13a8 8 0 0 1-14 4l-2-2M4 20v-5h5',
   restore: 'M4 10h11a5 5 0 0 1 0 10h-4M8 6l-4 4 4 4',
 };
 function icon(name) {
@@ -73,6 +77,7 @@ async function commit(change) {
   try {
     await store.write(change);
     channel.postMessage('changed');
+    sync.soon();
     return true;
   } catch (e) {
     console.error(e);
@@ -257,7 +262,7 @@ function saveDraft() {
   if (!ed.dirty || (ed.isNew && !getNote(ed.note.id) && L.isEmpty(ed.note))) return;
   ed.dirty = false;
   ed.note.updated = Date.now();
-  commit({ notes: [structuredClone(ed.note)] });
+  return commit({ notes: [structuredClone(ed.note)] });
 }
 // Runs synchronously: the dialog's own "close" event fires later, after any follow-up action.
 function closeEditor() {
@@ -277,7 +282,7 @@ function closeEditor() {
   }
 }
 editor.addEventListener('close', () => { if (!editor.open) closeEditor(); }); // Escape key
-for (const [d, close] of [[editor, closeEditor], [labelsDlg, () => labelsDlg.close()]]) {
+for (const [d, close] of [[editor, closeEditor], [labelsDlg, () => labelsDlg.close()], [syncDlg, () => syncDlg.close()]]) {
   const outside = e => {
     const r = d.getBoundingClientRect();
     return e.target === d && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom);
@@ -325,6 +330,77 @@ function openLabels() {
   labelsDlg.showModal();
 }
 const getLabelName = id => labels.find(l => l.id === id)?.name ?? '';
+
+/* ---------- sync ---------- */
+async function showMerged({ touched, copies }) {
+  if (ed) {
+    const id = ed.note.id;
+    let copy = copies.get(id);
+    // Typed during the merge itself, so not saved yet: keep it as a separate note too.
+    if (!copy && ed.dirty && touched.has(`n:${id}`)) copy = conflictCopy(ed.note, crypto.randomUUID());
+    if (copy) {
+      // Keep typing in your own version; the other device's version is the original note.
+      ed.note.id = copy.id;
+      ed.note.title = copy.title;
+      editor.querySelector('.title').value = copy.title;
+      touched.delete(`n:${id}`);
+    }
+  }
+  await reload();
+  const dup = mergeDuplicateLabels(notes, labels);
+  if (dup) await commit(dup);
+  if (ed && touched.has(`n:${ed.note.id}`)) {
+    const fresh = getNote(ed.note.id);
+    ed = null;
+    editor.close();
+    if (fresh) openEditor(fresh);
+  }
+  channel.postMessage('changed');
+  if (copies.size) toast(`Edited on two devices at once. Both versions kept (conflict copies: ${copies.size})`);
+}
+const sync = createSync({
+  before: async () => { await saveDraft(); },
+  after: showMerged,
+  status: (state, message) => {
+    syncStatus = { state, message };
+    paintSyncStatus();
+  },
+});
+function paintSyncStatus() {
+  for (const el of document.querySelectorAll('[data-sync]')) {
+    el.textContent = syncStatus.message;
+    el.classList.toggle('bad', syncStatus.state === 'error');
+  }
+}
+function openSync() {
+  const paint = () => {
+    const status = h('p', { class: 'dim', 'data-sync': '', role: 'status' });
+    const on = !!getKey();
+    const input = h('input', { placeholder: 'Sync key', 'aria-label': 'Sync key', autocomplete: 'off', autocapitalize: 'none', spellcheck: false });
+    const connect = async e => {
+      e.preventDefault();
+      if (cleanKey(input.value).length < 24) { status.textContent = 'That key is too short. Dashes and capitals don\'t matter.'; return; }
+      await sync.connect(input.value);
+      if (syncStatus.message === 'Wrong sync key' || syncStatus.message.startsWith('No sync server')) {
+        const { message } = syncStatus;
+        sync.disconnect();
+        status.textContent = message;
+      } else paint();
+    };
+    syncDlg.replaceChildren(h('h2', {}, 'Sync'), status,
+      on ? h('div', { class: 'foot' },
+        h('button', { type: 'button', onclick: () => sync.now() }, 'Sync now'),
+        h('button', { type: 'button', onclick: () => { if (confirm('Stop syncing this device? Its notes stay here.')) { sync.disconnect(); paint(); } } }, 'Disconnect'),
+        h('button', { type: 'button', onclick: () => syncDlg.close() }, 'Done'))
+        : h('form', { onsubmit: connect },
+          h('p', {}, 'Enter the same sync key on each device. Notes already here are merged with the others.'),
+          h('div', { class: 'row' }, input),
+          h('div', { class: 'foot' }, h('button', { type: 'button', onclick: () => syncDlg.close() }, 'Cancel'), h('button', {}, 'Connect'))));
+    paintSyncStatus();
+  };
+  paint();
+  syncDlg.showModal();
+}
 
 /* ---------- import / export ---------- */
 function exportBackup() {
@@ -447,10 +523,12 @@ function renderSide() {
     h('div', { class: 'sec' }, 'More'),
     nav('archive', 'Archive', s.view === 'archive', () => setSettings({ ...s, view: 'archive' }), 'archive'),
     nav('trash', 'Trash', s.view === 'trash', () => setSettings({ ...s, view: 'trash' }), 'trash'),
+    h('button', { class: 'nav', 'data-k': 'sync', onclick: openSync }, icon('sync'), h('span', { class: 'name' }, 'Sync'), h('span', { class: 'count', 'data-sync': '' }, '')),
     h('div', { class: 'sec start' },
       h('button', { onclick: () => file.click(), title: 'Google Takeout .json files, or a Focus Notes backup' }, 'Import'),
       h('button', { onclick: exportBackup }, 'Export backup')),
   );
+  paintSyncStatus();
   side.scrollTop = scroll;
 }
 function render() {
@@ -463,9 +541,16 @@ function render() {
 /* ---------- start ---------- */
 $('menuBtn').append(icon('menu'));
 $('menuBtn').onclick = () => document.body.classList.toggle('noside');
-if (innerWidth <= 700) document.body.classList.add('noside');
+const narrow = matchMedia('(max-width: 700px)');
+if (narrow.matches) document.body.classList.add('noside');
+// On a phone the sidebar covers the notes; tapping them closes it.
+main.addEventListener('click', e => {
+  if (!narrow.matches || document.body.classList.contains('noside')) return;
+  e.stopPropagation();
+  document.body.classList.add('noside');
+}, true);
 search.addEventListener('input', () => { if (!search.value.trim()) everywhere = false; renderMain(); });
 channel.onmessage = () => reload().catch(console.error);
-reload().catch(e => { console.error(e); toast(`Couldn't open your notes: ${e?.message ?? e}`); });
+reload().then(sync.now).catch(e => { console.error(e); toast(`Couldn't open your notes: ${e?.message ?? e}`); });
 navigator.storage?.persist?.();
 navigator.serviceWorker?.register('sw.js').catch(console.warn);

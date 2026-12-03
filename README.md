@@ -1,6 +1,6 @@
 # Focus Notes
 
-A local, Keep-style notes app that shows only the notes whose labels you select.
+A Keep-style notes app that shows only the notes whose labels you select.
 
 **Run:** double-click `start.cmd` (needs Node), or `npm start` and open http://localhost:4747. **Test:** `npm test`.
 
@@ -12,8 +12,22 @@ A local, Keep-style notes app that shows only the notes whose labels you select.
 Trash always shows everything in it, and is never emptied automatically.
 
 ## Your data
-Notes live in this browser, for the address `http://localhost:4747`. Another browser, or a changed port, starts empty.
-Clearing that site's data deletes them, so use **Export backup** regularly. **Import** merges a backup back in.
+Every device keeps a full copy of your notes in its browser, so the app works offline. Without sync, that copy is the only one:
+clearing the site's data deletes it, so use **Export backup**. **Import** merges a backup back in.
+Storage is per address: `http://localhost:4747` and the hosted site have separate notes. Move them with Export and Import.
+
+## Sync
+The hosted site has one endpoint, `api/sync.js` (logic in `lib/sync-core.js`), and a Postgres database.
+Open **Sync** in the sidebar on each device and enter the same key. Anyone with the key can read and change all notes.
+Notes are encrypted in transit and at rest by the host, but not end to end.
+
+- Same note edited on two devices at once: both versions are kept, one titled "(conflict copy)".
+- Edited on one device and deleted on another: the edit wins.
+- The three switches and the selected labels are per device.
+
+Hosting needs two environment variables: `DATABASE_URL` (Neon) and `SYNC_KEY` (make one with `npm run new-key`). Tables are created on first use.
+To change the key, change `SYNC_KEY`, redeploy, then disconnect and reconnect each device.
+To try sync locally with a throwaway database: run `npm install`, set `SYNC_KEY` and `PORT=4790`, then `node serve.mjs --sync`.
 
 ## Importing from Google Keep
 Export only Keep at https://takeout.google.com, unzip it, click **Import** and select all the `.json` files.

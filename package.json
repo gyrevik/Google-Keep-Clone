@@ -3,5 +3,18 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "scripts": { "start": "node serve.mjs", "test": "node --test" }
+  "scripts": {
+    "start": "node serve.mjs",
+    "test": "node --test",
+    "new-key": "node tools/new-key.mjs"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.2.2"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1"
+  },
+  "engines": {
+    "node": ">=22"
+  }
 }

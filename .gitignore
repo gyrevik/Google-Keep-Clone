@@ -1,3 +1,5 @@
 node_modules/
 # Exported note backups are private
 focus-notes-*.json
+.env*
+.vercel/

@@ -1,0 +1,6 @@
+test/
+tools/
+serve.mjs
+start.cmd
+.claude/
+README.md
