@@ -32,3 +32,6 @@ To try sync locally with a throwaway database: run `npm install`, set `SYNC_KEY`
 ## Importing from Google Keep
 Export only Keep at https://takeout.google.com, unzip it, click **Import** and select all the `.json` files.
 Text, checklists, labels, colors, pins, archive and trash come across; images and other attachments don't.
+
+## License
+[MIT No Attribution](LICENSE): anyone may use, copy, change, sell or relicense this code, with no conditions.
