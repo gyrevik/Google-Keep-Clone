@@ -2,7 +2,7 @@
   "name": "focus-notes",
   "version": "0.1.0",
   "private": true,
-  "license": "MIT-0",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "start": "node serve.mjs",

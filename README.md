@@ -34,4 +34,4 @@ Export only Keep at https://takeout.google.com, unzip it, click **Import** and s
 Text, checklists, labels, colors, pins, archive and trash come across; images and other attachments don't.
 
 ## License
-[MIT No Attribution](LICENSE): anyone may use, copy, change, sell or relicense this code, with no conditions.
+[MIT](LICENSE): anyone may use, copy, change, sell or relicense this code, as long as they keep the copyright notice.
