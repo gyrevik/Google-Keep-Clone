@@ -33,5 +33,13 @@ To try sync locally with a throwaway database: run `npm install`, set `SYNC_KEY`
 Export only Keep at https://takeout.google.com, unzip it, click **Import** and select all the `.json` files.
 Text, checklists, labels, colors, pins, archive and trash come across; images and other attachments don't.
 
+## Chrome extension
+`extension/` adds a toolbar button that saves the current page's title and address as a new note, labeled "Links" by default.
+1. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose the `extension` folder.
+2. Enter your sync key on the settings page that opens. Pin the button from Chrome's puzzle-piece menu.
+
+The button shows a tick when the note is saved, or "!" if it wasn't (hover to see why). It saves to the hosted site, so it needs a connection.
+For a site at another address, change it in `extension/core.js` and `extension/manifest.json`.
+
 ## License
 [MIT](LICENSE): anyone may use, copy, change, sell or relicense this code, as long as they keep the copyright notice.
