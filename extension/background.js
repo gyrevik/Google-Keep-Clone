@@ -1,4 +1,4 @@
-import { post, realTitle, saveLink } from './core.js';
+import { SITE, call, realTitle, saveLink } from './core.js';
 
 async function badge(tabId, text, color, title) {
   try {
@@ -28,20 +28,21 @@ async function pageOf(tab) {
 }
 
 async function save(tab, reading) {
-  const { key, label = 'Links', state } = await chrome.storage.local.get(['key', 'label', 'state']);
-  if (!key) return chrome.runtime.openOptionsPage();
+  const { label = 'Links', state, user } = await chrome.storage.local.get(['label', 'state', 'user']);
   try {
     await badge(tab.id, '…', '#666', 'Saving…');
     const page = await reading;
     if (!page.url) throw new Error('This page has no address');
     await badge(tab.id, '…', '#666', 'Saving…'); // opening a page clears the badge
-    const next = await saveLink(body => post(key, body), state, page, label);
-    await chrome.storage.local.set({ state: next });
+    const me = await call('me');
+    // What we remember about labels belongs to one account.
+    const next = await saveLink(body => call('sync', { ...body, user: me.id }), user === me.id ? state : undefined, page, label);
+    await chrome.storage.local.set({ state: next, user: me.id });
     await badge(tab.id, '✓', '#2b8a3e', 'Saved to Focus Notes');
     setTimeout(() => badge(tab.id, '', '#2b8a3e', 'Save this page to Focus Notes'), 3000);
   } catch (e) {
     await badge(tab.id, '!', '#c92a2a', `Not saved: ${e.message}`);
-    if (e.status === 401) chrome.runtime.openOptionsPage();
+    if (e.status === 401) chrome.tabs.create({ url: `${SITE}/api/login` });
   }
 }
 
@@ -50,4 +51,7 @@ chrome.action.onClicked.addListener(tab => {
   const reading = pageOf(tab);
   queue = queue.then(() => save(tab, reading)).catch(console.error);
 });
-chrome.runtime.onInstalled.addListener(({ reason }) => { if (reason === 'install') chrome.runtime.openOptionsPage(); });
+chrome.runtime.onInstalled.addListener(({ reason }) => {
+  chrome.storage.local.remove('key'); // from before accounts
+  if (reason === 'install') chrome.runtime.openOptionsPage();
+});

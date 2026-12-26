@@ -2,16 +2,13 @@
 export const SITE = 'https://focus-notes-nu.vercel.app'; // also listed in manifest.json, host_permissions
 export const NO_STATE = { epoch: null, cursor: 0, labels: {} };
 
-export const cleanKey = text => text.toLowerCase().replace(/[^a-z0-9]/g, '');
-
-export async function post(key, body) {
+/** Chrome adds the site's own sign-in cookie, so whoever is signed in there is signed in here. */
+export async function call(name, body) {
   let r;
   try {
-    r = await fetch(`${SITE}/api/sync`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(20_000),
+    r = await fetch(`${SITE}/api/${name}`, {
+      credentials: 'include', signal: AbortSignal.timeout(20_000),
+      ...(body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
     });
   } catch {
     throw new Error("Couldn't reach Focus Notes");

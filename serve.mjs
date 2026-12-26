@@ -1,5 +1,6 @@
 // Serves ./public to this computer only (127.0.0.1).
-// "--sync" also runs the sync endpoint on a throwaway in-memory database, for testing.
+// "--sync" also runs accounts and sync on a throwaway in-memory database, with a pretend Google
+// that signs you in as any address you type. For testing only; none of this is deployed.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { join, extname, sep } from 'node:path';
@@ -11,22 +12,44 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 const { headers: [{ headers: extra }] } = JSON.parse(await readFile(new URL('./vercel.json', import.meta.url), 'utf8'));
 const security = Object.fromEntries(extra.map(x => [x.key, x.value]));
 
-let sync;
+let api;
+const pretend = new Map(); // code -> { email, nonce }
 if (process.argv.includes('--sync')) {
   const { PGlite } = await import('@electric-sql/pglite');
-  const { createHandler } = await import('./lib/sync-core.js');
+  const { createServer: createApi } = await import('./lib/server.js');
   const db = new PGlite();
-  sync = createHandler({ query: async (q, p) => (await db.query(q, p)).rows, syncKey: process.env.SYNC_KEY });
+  api = createApi({
+    query: async (q, p) => (await db.query(q, p)).rows, syncKey: process.env.SYNC_KEY, clientId: 'local', clientSecret: 'local',
+    google: {
+      authUrl: `http://localhost:${PORT}/pretend-google`,
+      exchange: async ({ code }) => {
+        const { email, nonce } = pretend.get(code);
+        const claims = { iss: 'https://accounts.google.com', aud: 'local', sub: `local:${email}`, email, nonce, exp: Date.now() / 1000 + 60 };
+        return { id_token: `x.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.x` };
+      },
+    },
+  });
 }
 
 createServer(async (req, res) => {
   try {
-    const path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
-    if (sync && path === '/api/sync' && req.method === 'POST') {
+    const url = new URL(req.url, `http://localhost:${PORT}`);
+    const path = decodeURIComponent(url.pathname);
+    if (api && path === '/pretend-google') {
+      const q = url.searchParams, email = q.get('email');
+      if (!email) {
+        const kept = ['redirect_uri', 'state', 'nonce'].map(k => `<input type="hidden" name="${k}" value="${q.get(k).replace(/[^\w:/.-]/g, '')}">`).join('');
+        return res.writeHead(200, { 'Content-Type': 'text/html' }).end(`<form>${kept}Pretend Google: sign in as <input name="email" type="email" required autofocus> <button>OK</button></form>`);
+      }
+      const code = crypto.randomUUID();
+      pretend.set(code, { email, nonce: q.get('nonce') });
+      return res.writeHead(302, { Location: `/api/callback?code=${code}&state=${q.get('state')}` }).end();
+    }
+    if (api && path.startsWith('/api/')) {
       const chunks = [];
       for await (const c of req) chunks.push(c);
-      const r = await sync(new Request('http://localhost/api/sync', { method: 'POST', body: Buffer.concat(chunks), headers: { authorization: req.headers.authorization ?? '' } }));
-      res.writeHead(r.status, Object.fromEntries(r.headers));
+      const r = await api(new Request(url, { method: req.method, body: chunks.length ? Buffer.concat(chunks) : undefined, headers: { cookie: req.headers.cookie ?? '' } }));
+      res.writeHead(r.status, { ...Object.fromEntries(r.headers), 'set-cookie': r.headers.getSetCookie() });
       return res.end(await r.text());
     }
     const file = join(root, path === '/' ? 'index.html' : path);

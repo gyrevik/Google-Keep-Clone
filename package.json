@@ -6,8 +6,8 @@
   "type": "module",
   "scripts": {
     "start": "node serve.mjs",
-    "test": "node --test",
-    "new-key": "node tools/new-key.mjs"
+    "dev": "node serve.mjs --sync",
+    "test": "node --test \"test/*.test.js\""
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2"

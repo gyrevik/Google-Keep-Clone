@@ -73,6 +73,18 @@ export const write = ({ notes = [], labels = [], delNotes = [], delLabels = [] }
 
 export const syncState = () => inTx(['meta'], 'readonly', async st => (await req(st('meta').get('sync'))) ?? { epoch: null, cursor: 0 });
 
+/** Whose notes these are: { id, email }, or null for notes made without signing in. */
+export const owner = () => inTx(['meta'], 'readonly', async st => (await req(st('meta').get('owner'))) ?? null);
+export const setOwner = user => inTx(['meta'], 'readwrite', st => req(st('meta').put(user, 'owner')));
+export const clear = () => inTx(ALL, 'readwrite', st => Promise.all(ALL.map(name => req(st(name).clear()))));
+
+/** True if something here hasn't reached the server. */
+export const hasUnsynced = () => inTx(ALL, 'readonly', async st => {
+  const entries = new Map((await req(st('sync').getAll())).map(e => [e.key, e]));
+  const keys = [...(await req(st('notes').getAllKeys())).map(id => `n:${id}`), ...(await req(st('labels').getAllKeys())).map(id => `l:${id}`)];
+  return keys.some(k => !entries.has(k)) || [...entries.values()].some(e => e.dirty);
+});
+
 /** A server database we haven't met: forget old positions and offer it everything. */
 export const resetSync = epoch => inTx(ALL, 'readwrite', async st => {
   for (const e of await req(st('sync').getAll())) st('sync').put({ ...e, rev: 0, sent: null, dirty: true });
@@ -88,7 +100,8 @@ export const takeDirty = (maxCount = 100, maxBytes = 1_000_000) => inTx(ALL, 're
   for (const key of data.keys()) if (!entries.has(key)) entries.set(key, { key, rev: 0, sent: null, v: uuid(), dirty: true, deleted: false });
   const out = [];
   let bytes = 0;
-  for (const e of entries.values()) {
+  // Deletions first: they make room in a full account.
+  for (const e of [...entries.values()].sort((a, b) => !!b.deleted - !!a.deleted)) {
     if (!e.dirty) continue;
     const d = data.get(e.key) ?? null;
     bytes += JSON.stringify(d).length * 2;

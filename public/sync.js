@@ -1,22 +1,21 @@
 // Keeps this device in step with the server: pull everything new, merge, push, repeat until settled.
 import * as store from './store.js';
 
-const KEY = 'focus-notes-sync-key';
 const POLL_MS = 60_000;
-
-export const getKey = () => localStorage.getItem(KEY) ?? '';
-export const cleanKey = text => text.toLowerCase().replace(/[^a-z0-9]/g, '');
 
 class SyncError extends Error {
   constructor(state, message) { super(message); this.state = state; }
 }
 
-async function post(body, key) {
+/** Every change of whose notes are on this device happens under the same lock as syncing. */
+export const locked = fn => navigator.locks.request('focus-notes-sync', fn); // one tab at a time
+
+async function post(body) {
   let r;
   try {
     r = await fetch('/api/sync', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(30_000),
     });
@@ -26,29 +25,31 @@ async function post(body, key) {
   if (r.ok) {
     try { return await r.json(); } catch { throw new SyncError('offline', 'Connection dropped. Will retry'); }
   }
-  if (r.status === 404 || r.status === 405) throw new SyncError('error', 'No sync server at this address');
+  if (r.status === 401) throw new SyncError('signin', 'Sign in again to sync');
+  if (r.status === 409) throw new SyncError('switched', 'Signed in as someone else');
   const { error } = await r.json().catch(() => ({}));
   throw new SyncError('error', error ?? `Sync failed (${r.status})`);
 }
 
-/** hooks: before() saves pending edits, after(result) shows merged data, status(state, message) */
-export function createSync({ before, after, status }) {
+/** hooks: before() saves pending edits, after(result) shows merged data, status(state, message), switched() */
+export function createSync({ before, after, status, switched }) {
+  let user = null; // whose notes to sync; null while signed out
   let running = null, again = false, timer, failures = 0;
 
-  async function once(key) {
+  async function once(me) {
+    if ((await store.owner())?.id !== me.id) throw new SyncError('switched', 'Signed in as someone else');
     let push = [];
     for (let round = 0; round < 500; round++) {
       const known = await store.syncState();
       let cursor = known.cursor, page, changes = [], met = true;
       do {
-        page = await post({ since: cursor, push }, key);
+        page = await post({ user: me.id, since: cursor, push });
         push = [];
         if (page.epoch !== known.epoch) { met = false; break; }
         cursor = page.cursor;
         changes = changes.concat(page.changes);
       } while (page.more);
       if (!met) { await store.resetSync(page.epoch); continue; }
-      if (getKey() !== key) return; // disconnected meanwhile
       if (changes.length) {
         await before();
         await after(await store.applyChanges(changes, cursor));
@@ -60,21 +61,23 @@ export function createSync({ before, after, status }) {
   }
 
   async function run() {
-    const key = getKey();
-    if (!key) return status('off', 'Off');
+    const me = user;
+    if (!me) return;
     clearTimeout(timer);
     status('busy', 'Syncing…');
     try {
-      await navigator.locks.request('focus-notes-sync', () => once(key)); // one tab at a time
+      await locked(() => once(me));
       failures = 0;
-      if (getKey() === key) status('ok', `Synced ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`);
+      if (user === me) status('ok', `Synced ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`);
     } catch (e) {
       failures++;
       if (!(e instanceof SyncError)) console.error(e);
-      if (getKey() === key) status(e.state ?? 'error', e.message);
+      if (user === me) status(e.state ?? 'error', e.message);
+      if (e.state === 'switched') return switched();
+      if (e.state === 'signin') return;
     }
     // Poll only while someone is looking, so the database can sleep.
-    if (getKey() && document.visibilityState === 'visible') timer = setTimeout(now, failures ? Math.min(POLL_MS * 5, 5000 * 2 ** failures) : POLL_MS);
+    if (user && document.visibilityState === 'visible') timer = setTimeout(now, failures ? Math.min(POLL_MS * 5, 5000 * 2 ** failures) : POLL_MS);
   }
 
   function now() {
@@ -86,17 +89,17 @@ export function createSync({ before, after, status }) {
     return running;
   }
   function soon() {
-    if (!getKey()) return;
+    if (!user) return;
     clearTimeout(timer);
     timer = setTimeout(now, 1200);
   }
 
-  document.addEventListener('visibilitychange', () => { if (getKey()) now(); });
+  document.addEventListener('visibilitychange', () => { if (user) now(); });
   addEventListener('online', now);
 
   return {
     now, soon,
-    connect(text) { localStorage.setItem(KEY, cleanKey(text)); failures = 0; return now(); },
-    disconnect() { localStorage.removeItem(KEY); clearTimeout(timer); status('off', 'Off'); },
+    start(me) { user = me; failures = 0; return now(); },
+    stop() { user = null; clearTimeout(timer); },
   };
 }

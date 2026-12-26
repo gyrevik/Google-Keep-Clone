@@ -1,6 +1,6 @@
 import * as L from './logic.js';
 import * as store from './store.js';
-import { createSync, getKey, cleanKey } from './sync.js';
+import { createSync, locked } from './sync.js';
 import { conflictCopy, mergeDuplicateLabels } from './merge.js';
 
 const $ = id => document.getElementById(id);
@@ -8,7 +8,8 @@ const [main, side, search, editor, labelsDlg, syncDlg, toastEl, file] = ['main',
 const channel = new BroadcastChannel('focus-notes');
 let notes = [], labels = [], s = { ...L.DEFAULTS };
 let everywhere = false; // search results from outside the current view
-let syncStatus = { state: 'off', message: 'Off' };
+let syncStatus = { state: 'off', message: '' };
+let closed = false; // this tab's notes are no longer the ones on this device
 let ed = null; // the open editor: { note (draft), isNew, dirty, timer }
 
 /* ---------- DOM helpers (text is always set as text, never as HTML) ---------- */
@@ -70,6 +71,7 @@ const upsert = (arr, items = []) => {
 };
 
 async function commit(change) {
+  if (closed) return false;
   notes = upsert(notes, change.notes).filter(n => !change.delNotes?.includes(n.id));
   labels = upsert(labels, change.labels).filter(l => !change.delLabels?.includes(l.id));
   s.selected = s.selected.filter(id => id === L.UNLABELED || labels.some(l => l.id === id));
@@ -361,45 +363,123 @@ async function showMerged({ touched, copies }) {
 const sync = createSync({
   before: async () => { await saveDraft(); },
   after: showMerged,
-  status: (state, message) => {
-    syncStatus = { state, message };
-    paintSyncStatus();
-  },
+  status: setStatus,
+  switched: () => leave(),
 });
-function paintSyncStatus() {
+function setStatus(state, message) {
+  syncStatus = { state, message };
   for (const el of document.querySelectorAll('[data-sync]')) {
-    el.textContent = syncStatus.message;
-    el.classList.toggle('bad', syncStatus.state === 'error');
+    el.textContent = message;
+    el.classList.toggle('bad', ['error', 'signin'].includes(state));
   }
 }
-function openSync() {
-  const paint = () => {
-    const status = h('p', { class: 'dim', 'data-sync': '', role: 'status' });
-    const on = !!getKey();
-    const input = h('input', { placeholder: 'Sync key', 'aria-label': 'Sync key', autocomplete: 'off', autocapitalize: 'none', spellcheck: false });
-    const connect = async e => {
-      e.preventDefault();
-      if (cleanKey(input.value).length < 24) { status.textContent = 'That key is too short. Dashes and capitals don\'t matter.'; return; }
-      await sync.connect(input.value);
-      if (syncStatus.message === 'Wrong sync key' || syncStatus.message.startsWith('No sync server')) {
-        const { message } = syncStatus;
-        sync.disconnect();
-        status.textContent = message;
-      } else paint();
-    };
-    syncDlg.replaceChildren(h('h2', {}, 'Sync'), status,
-      on ? h('div', { class: 'foot' },
-        h('button', { type: 'button', onclick: () => sync.now() }, 'Sync now'),
-        h('button', { type: 'button', onclick: () => { if (confirm('Stop syncing this device? Its notes stay here.')) { sync.disconnect(); paint(); } } }, 'Disconnect'),
-        h('button', { type: 'button', onclick: () => syncDlg.close() }, 'Done'))
-        : h('form', { onsubmit: connect },
-          h('p', {}, 'Enter the same sync key on each device. Notes already here are merged with the others.'),
-          h('div', { class: 'row' }, input),
-          h('div', { class: 'foot' }, h('button', { type: 'button', onclick: () => syncDlg.close() }, 'Cancel'), h('button', {}, 'Connect'))));
-    paintSyncStatus();
-  };
-  paint();
-  syncDlg.showModal();
+
+/* ---------- account ---------- */
+const OLD_KEY = 'focus-notes-sync-key'; // from before accounts
+let me = null; // whose notes are on this device
+let canSignIn = true;
+
+async function call(name, body) {
+  const r = await fetch(`/api/${name}`, body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(data.error ?? `The server answered ${r.status}`), { status: r.status });
+  return data;
+}
+/** Starts the page over, without saving this tab's draft into someone else's notes. */
+function leave(tellOthers) {
+  ed = null;
+  closed = true;
+  if (tellOthers) channel.postMessage('leave');
+  location.reload();
+}
+
+/** Decides what happens to the notes on this device when `user` signs in. Returns false to stay signed out. */
+async function takeOver(user) {
+  const old = await store.owner();
+  if (old?.id === user.id) return true;
+  if (old) {
+    // Someone else's notes never go into this account.
+    if (await store.hasUnsynced() && !confirm(`This browser still has notes of ${old.email} with changes that aren't synced.\n\nRemove them and continue as ${user.email}? To keep them, cancel and sign in as ${old.email}.`)) return false;
+    await store.clear();
+    localStorage.removeItem('focus-notes-settings');
+  } else {
+    const { notes: mine } = await store.load();
+    if (mine.length && !confirm(`Add the notes in this browser (${mine.length}) to ${user.email}?\n\nCancel signs you out and leaves them as they are.`)) return false;
+    const key = localStorage.getItem(OLD_KEY);
+    if (key) {
+      try { await call('claim', { key }); } catch (e) {
+        if (!e.status || e.status >= 500) throw e; // try again next time
+        toast(`Notes synced before weren't moved: ${e.message}. The notes in this browser were added.`);
+      }
+      localStorage.removeItem(OLD_KEY);
+    }
+  }
+  await store.setOwner(user);
+  return true;
+}
+async function startAccount() {
+  me = await store.owner();
+  setStatus('off', me ? 'Checking…' : 'Not signed in');
+  const failed = new URLSearchParams(location.search).get('signin');
+  if (failed) {
+    history.replaceState(null, '', '/');
+    toast({ cancelled: 'Sign-in was cancelled', full: 'This site is full and takes no new accounts right now' }[failed] ?? "Sign-in didn't work. Please try again");
+  }
+  try {
+    const user = await call('me');
+    if (!await locked(() => takeOver(user))) {
+      await call('logout', {});
+      return setStatus(me ? 'signin' : 'off', me ? 'Sign in again to sync' : 'Not signed in');
+    }
+    me = user;
+    await reload();
+    channel.postMessage('changed');
+  } catch (e) {
+    if (e.status === 401) return setStatus(me ? 'signin' : 'off', me ? 'Sign in again to sync' : 'Not signed in');
+    if (e.status === 404) { canSignIn = false; return setStatus('off', 'Off'); }
+    if (e.status) console.error(e);
+    if (!me) return setStatus('off', e.status ? e.message : 'Offline');
+  }
+  sync.start(me); // offline too: it retries by itself
+}
+async function signOut() {
+  await saveDraft();
+  await sync.now();
+  if (await store.hasUnsynced() && !confirm("Some changes haven't been synced and will be lost. Sign out anyway?")) return;
+  await end('logout', {});
+}
+async function deleteAccount() {
+  if (!confirm(`Delete the account ${me.email} and all its notes, here and on the server? This cannot be undone.`)) return;
+  await end('delete-account', { user: me.id });
+}
+async function end(name, body) {
+  try {
+    sync.stop();
+    await locked(async () => { await call(name, body); await store.clear(); });
+    localStorage.removeItem('focus-notes-settings');
+    leave(true);
+  } catch (e) {
+    toast(`That didn't work: ${e.status ? e.message : "you're offline"}`);
+    sync.start(me);
+  }
+}
+function openAccount() {
+  const status = h('p', { class: 'dim', 'data-sync': '', role: 'status' });
+  const done = h('button', { type: 'button', onclick: () => syncDlg.close() }, 'Done');
+  const signIn = h('a', { class: 'primary', href: '/api/login' }, 'Sign in with Google');
+  const on = me && syncStatus.state !== 'signin';
+  syncDlg.replaceChildren(h('h2', {}, 'Account'), ...(me ? [h('p', {}, me.email), status] : []),
+    ...(on ? [
+      h('div', { class: 'foot' }, h('button', { type: 'button', onclick: () => sync.now() }, 'Sync now'), h('button', { type: 'button', onclick: signOut }, 'Sign out'), done),
+      h('p', { class: 'dim' }, 'Signing out removes your notes from this browser. They stay in your account.'),
+      h('button', { type: 'button', class: 'bad', onclick: deleteAccount }, 'Delete account')]
+      : canSignIn ? [
+        h('p', {}, me ? 'Your notes are still here. Sign in to sync them.' : 'Sign in to have your notes on all your devices. Until then they are only in this browser.'),
+        h('div', { class: 'foot' }, done, signIn)]
+        : [h('p', {}, 'Accounts are not available at this address. Your notes are kept in this browser.'), h('div', { class: 'foot' }, done)]),
+    h('p', { class: 'dim' }, h('a', { href: '/privacy.html', target: '_blank' }, 'Privacy')));
+  setStatus(syncStatus.state, syncStatus.message);
+  if (!syncDlg.open) syncDlg.showModal();
 }
 
 /* ---------- import / export ---------- */
@@ -524,12 +604,12 @@ function renderSide() {
     h('div', { class: 'sec' }, 'More'),
     nav('archive', 'Archive', s.view === 'archive', () => setSettings({ ...s, view: 'archive' }), 'archive'),
     nav('trash', 'Trash', s.view === 'trash', () => setSettings({ ...s, view: 'trash' }), 'trash'),
-    h('button', { class: 'nav', 'data-k': 'sync', onclick: openSync }, icon('sync'), h('span', { class: 'name' }, 'Sync'), h('span', { class: 'count', 'data-sync': '' }, '')),
+    h('button', { class: 'nav', 'data-k': 'sync', onclick: openAccount }, icon('sync'), h('span', { class: 'name' }, 'Account'), h('span', { class: 'count', 'data-sync': '' }, '')),
     h('div', { class: 'sec start' },
       h('button', { onclick: () => file.click(), title: 'Google Takeout .json files, or a Focus Notes backup' }, 'Import'),
       h('button', { onclick: exportBackup }, 'Export backup')),
   );
-  paintSyncStatus();
+  setStatus(syncStatus.state, syncStatus.message);
   side.scrollTop = scroll;
 }
 function render() {
@@ -552,7 +632,7 @@ main.addEventListener('click', e => {
   document.body.classList.add('noside');
 }, true);
 search.addEventListener('input', () => { if (!search.value.trim()) everywhere = false; renderMain(); });
-channel.onmessage = () => reload().catch(console.error);
-reload().then(sync.now).catch(e => { console.error(e); toast(`Couldn't open your notes: ${e?.message ?? e}`); });
+channel.onmessage = e => (e.data === 'leave' ? leave() : reload().catch(console.error));
+reload().then(startAccount).catch(e => { console.error(e); toast(`Couldn't open your notes: ${e?.message ?? e}`); });
 navigator.storage?.persist?.();
 navigator.serviceWorker?.register('sw.js').catch(console.warn);
