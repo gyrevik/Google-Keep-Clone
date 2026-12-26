@@ -429,22 +429,23 @@ function chips(n) {
   const mine = sorted().filter(l => n.labels.includes(l.id));
   return mine.length ? h('div', { class: 'chips' }, mine.map(l => h('span', { class: 'chip' }, l.name))) : '';
 }
+const linked = text => L.splitLinks(text).map(p => (p.url ? h('a', { href: p.url, target: '_blank', rel: 'noopener noreferrer' }, p.url) : p));
 function card(n) {
   const open = () => { const cur = getNote(n.id); if (cur) openEditor(cur); };
   const tick = i => e => patch(n.id, { items: getNote(n.id).items.map((x, j) => (j === i ? { ...x, done: e.target.checked } : x)) });
   const items = n.items.map((it, i) => ({ ...it, i })).sort((a, b) => a.done - b.done);
   const body = n.type === 'text'
-    ? h('div', { class: 'body' }, n.text || (n.title ? '' : h('span', { class: 'dim' }, 'Empty note')))
+    ? h('div', { class: 'body' }, n.text ? linked(n.text) : (n.title ? '' : h('span', { class: 'dim' }, 'Empty note')))
     : [
       ...items.slice(0, 10).map(it => h('div', { class: 'item' },
         h('input', { type: 'checkbox', checked: it.done, disabled: !!n.trashed, 'aria-label': it.text || 'Item', 'data-k': `it${n.id}:${it.i}`, onchange: tick(it.i) }),
-        h('span', { class: it.done ? 'done' : '' }, it.text))),
+        h('span', { class: it.done ? 'done' : '' }, linked(it.text)))),
       items.length > 10 && h('div', { class: 'dim' }, `+ ${items.length - 10} more`),
     ];
   return h('article', {
     class: `note${n.hidden ? ' ghost' : ''}`, 'data-color': n.color, 'data-k': `note${n.id}`, tabindex: '0',
     'aria-label': n.title || n.text.slice(0, 60) || 'Note',
-    onclick: e => { if (!e.target.closest('button, input') && !String(getSelection())) open(); },
+    onclick: e => { if (!e.target.closest('button, input, a') && !String(getSelection())) open(); },
     onkeydown: e => { if (e.key === 'Enter' && e.target === e.currentTarget) { e.preventDefault(); open(); } },
   }, n.title && h('h3', {}, n.title), body, chips(n), h('div', { class: 'acts' }, actions(n)));
 }
@@ -547,6 +548,7 @@ if (narrow.matches) document.body.classList.add('noside');
 main.addEventListener('click', e => {
   if (!narrow.matches || document.body.classList.contains('noside')) return;
   e.stopPropagation();
+  e.preventDefault(); // don't also follow a link under the finger
   document.body.classList.add('noside');
 }, true);
 search.addEventListener('input', () => { if (!search.value.trim()) everywhere = false; renderMain(); });

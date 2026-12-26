@@ -96,6 +96,28 @@ export function makeNote(raw = {}) {
   };
 }
 
+/** Splits text into plain strings and { url } parts. Only http(s) addresses become links. */
+export function splitLinks(text) {
+  const out = [];
+  let last = 0;
+  for (const m of text.matchAll(/\bhttps?:\/\/[^\s<>"]+/gi)) {
+    let url = m[0];
+    // Punctuation after an address belongs to the sentence, unless the address is the whole text.
+    while (url !== text.trim()) {
+      const end = url.at(-1);
+      const open = { ')': '(', ']': '[' }[end];
+      if (open ? url.split(end).length <= url.split(open).length : !/[.,;:!?'*]/.test(end)) break;
+      url = url.slice(0, -1);
+    }
+    if (!URL.canParse(url)) continue;
+    if (m.index > last) out.push(text.slice(last, m.index));
+    out.push({ url });
+    last = m.index + url.length;
+  }
+  if (last < text.length) out.push(text.slice(last));
+  return out;
+}
+
 export const isEmpty = n => !n.title.trim() && !n.text.trim() && !n.items.some(i => i.text.trim());
 
 /** Reads one Google Takeout Keep note. Labels come back as names. Null if it isn't a note. */

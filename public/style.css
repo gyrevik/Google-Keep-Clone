@@ -58,6 +58,7 @@ h2 { font-size: 12px; color: var(--dim); margin: 16px 2px 8px; }
 .note.ghost:is(:hover, :focus-within) { opacity: .9; }
 .note h3 { margin: 0 0 6px; font-size: 16px; font-weight: 600; }
 .body { white-space: pre-wrap; max-height: 300px; overflow: hidden; }
+.note a { color: light-dark(#2643b8, #b3c1ff); }
 .item { display: flex; gap: 8px; align-items: flex-start; }
 .item input[type=checkbox] { margin: 4px 0 0; flex: none; width: 15px; height: 15px; }
 .done { text-decoration: line-through; color: var(--dim); }

@@ -72,3 +72,12 @@ test('backup restores into an empty app with labels remapped', () => {
   assert.deepEqual(both.labels, p.labels.map(l => l.id));
   assert.equal(p.notes.find(x => x.id === 'hid').hidden, true);
 });
+test('web addresses become links, the text around them does not', () => {
+  const links = t => L.splitLinks(t).filter(p => p.url).map(p => p.url);
+  const wiki = 'https://en.wikipedia.org/wiki/Alien_(film)';
+  assert.deepEqual(L.splitLinks(`See (${wiki}), ok.`), ['See (', { url: wiki }, '), ok.']);
+  assert.deepEqual(links('http://a.com/x?b=1#c\nHTTPS://B.com. and https://c.com/a.b!'), ['http://a.com/x?b=1#c', 'HTTPS://B.com', 'https://c.com/a.b']);
+  assert.deepEqual(L.splitLinks('https://a.com/what?'), [{ url: 'https://a.com/what?' }]); // saved as is by the extension
+  assert.deepEqual(L.splitLinks('javascript:alert(1) https:// a.com'), ['javascript:alert(1) https:// a.com']);
+  assert.deepEqual(L.splitLinks(''), []);
+});
