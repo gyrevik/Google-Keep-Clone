@@ -247,7 +247,7 @@ function flag(id, p, msg, undo) {
 }
 function toggleHidden(n) {
   if (n.hidden) return patch(n.id, { hidden: false });
-  flag(n.id, { hidden: true }, s.conceal ? 'Note hidden' : 'Marked hidden. It shows dimmed while "Conceal hidden notes" is off', { hidden: false });
+  flag(n.id, { hidden: true }, s.conceal ? 'Note hidden' : 'Marked hidden. It shows dimmed while "Show hidden notes" is on', { hidden: false });
 }
 function actions(n, inEditor) {
   // These move the note out of view, so the editor saves and closes first.
@@ -735,8 +735,8 @@ function renderSide() {
   const nav = (ic, name, on, onclick, k, count) => h('button', { class: 'nav', 'aria-pressed': String(on), 'data-k': k, onclick },
     icon(ic), h('span', { class: 'name' }, name), count != null && h('span', { class: 'count' }, String(count)));
   const label = (ic, id, name, count) => nav(ic, name, inNotes && s.selected.includes(id), () => setSettings(L.clickLabel(s, id)), `l${id}`, count);
-  const toggle = (key, name, hint) => h('label', { class: 'switch' }, h('span', {}, name, h('small', {}, hint)),
-    h('input', { type: 'checkbox', role: 'switch', checked: s[key], 'data-k': key, onchange: e => setSettings({ ...s, [key]: e.target.checked }) }));
+  const toggle = (key, name, hint, onValue = true) => h('label', { class: 'switch' }, h('span', {}, name, h('small', {}, hint)),
+    h('input', { type: 'checkbox', role: 'switch', checked: s[key] === onValue, 'data-k': key, onchange: e => setSettings({ ...s, [key]: e.target.checked === onValue }) }));
   const seg = (m, name, title) => h('button', { 'aria-pressed': String(s.match === m), 'data-k': `m${m}`, title, onclick: () => setSettings(L.setMatch(s, m)) }, name);
 
   const notesNav = nav('note', 'Notes', inNotes && (s.auto || !s.selected.length), () => setSettings(L.clickNotes(s)), 'notes');
@@ -766,7 +766,7 @@ function renderSide() {
     h('div', { class: 'sec' }, 'View'),
     toggle('focus', 'Focus mode', s.focus ? 'Only selected labels show' : 'All notes show, like Keep'),
     toggle('sticky', 'Select several labels', s.sticky ? 'Show notes by label combination' : 'One label at a time'),
-    toggle('conceal', 'Conceal hidden notes', s.conceal ? 'Hidden notes are gone' : 'Hidden notes show dimmed'),
+    toggle('conceal', 'Show hidden notes', s.conceal ? 'They stay out of sight' : 'They show dimmed', false),
     h('div', { class: 'sec' }, 'More'),
     nav('archive', 'Archive', s.view === 'archive', () => setSettings({ ...s, view: 'archive' }), 'archive'),
     nav('trash', 'Trash', s.view === 'trash', () => setSettings({ ...s, view: 'trash' }), 'trash'),

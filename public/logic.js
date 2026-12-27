@@ -3,7 +3,7 @@
 export const UNLABELED = '__unlabeled__';
 export const COLORS = ['default', 'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'cerulean', 'purple', 'pink', 'brown', 'gray'];
 export const DEFAULTS = {
-  focus: true, sticky: true, conceal: true, // the three switches
+  focus: true, sticky: true, conceal: true, // the three switches; `conceal` is shown reversed, as "Show hidden notes"
   match: 'all', // 'all' | 'any'
   selected: [],
   auto: true, // nothing picked by hand: `selected` and `match` follow defaultView()
