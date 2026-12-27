@@ -6,6 +6,8 @@ A Keep-style notes app that shows only the notes whose labels you select.
 
 New visitors see a welcome page (`#welcome` in `public/index.html`, styled by `welcome.css`). It gives way to the app after signing in, writing a note or choosing to try it. To see it again, use a private window.
 
+The user guide is `public/help.html`. Update it when something it describes changes.
+
 ## The three switches
 - **Focus mode**: on, only notes with the selected labels show. It starts with "Links" and Unlabeled; click **Notes** to get back to that. Off, all notes show, like Keep.
 - **Sticky labels**: on, label clicks add up; choose All or Any matching. Off, one label at a time.
