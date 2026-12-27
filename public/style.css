@@ -54,6 +54,10 @@ h2 { font-size: 12px; color: var(--dim); margin: 16px 2px 8px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); grid-auto-rows: 1px; column-gap: 12px; }
 .note { --c: var(--bg); background: var(--c); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px 5px; align-self: start; cursor: pointer; overflow-wrap: anywhere; min-width: 0; }
 .note:hover { box-shadow: 0 2px 8px #0003; }
+.note { user-select: none; -webkit-touch-callout: none; }
+.note.gap { opacity: .25; }
+.note.lifted { position: fixed; inset: 0 auto auto 0; z-index: 8; margin: 0; pointer-events: none; overflow: hidden; box-shadow: 0 8px 26px #0006; }
+.dragging, .dragging * { cursor: grabbing !important; }
 .note.ghost { opacity: .5; border-style: dashed; }
 .note.ghost:is(:hover, :focus-within) { opacity: .9; }
 .note h3 { margin: 0 0 6px; font-size: 16px; font-weight: 600; }

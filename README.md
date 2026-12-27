@@ -13,6 +13,10 @@ New visitors see a welcome page (`#welcome` in `public/index.html`, styled by `w
 
 Trash always shows everything in it, and is never emptied automatically.
 
+## Arranging notes
+Drag a note to move it. On a touch screen, press and hold it first. With the keyboard, focus a note and press Shift with an arrow key.
+The order syncs. New notes go on top, and pinned notes keep their own group.
+
 ## Your data
 Every device keeps a full copy of your notes in its browser, so the app works offline. Without sync, that copy is the only one:
 clearing the site's data deletes it, so use **Export backup**. **Import** merges a backup back in.

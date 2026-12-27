@@ -108,3 +108,39 @@ test('shared links: address in any field, no duplicates, nothing shared', () => 
   assert.equal(read({ 'share-title': ' ', 'share-text': '' }), null);
   assert.equal(read({ signin: 'failed' }), null);
 });
+
+test('moving a note changes only that note, and lasts', () => {
+  const make = (id, created) => L.makeNote({ id, created });
+  let all = [make('a', 4000), make('b', 3000), make('c', 2000), make('d', 1000)];
+  const show = () => L.selectNotes(all, [], { ...L.DEFAULTS, focus: false }).shown.map(n => n.id).join('');
+  const move = order => (id => {
+    const out = L.placeNote([...order].map(x => all.find(n => n.id === x)), id);
+    all = all.map(n => out.find(o => o.id === n.id) ?? n);
+    return out.length;
+  });
+  assert.equal(show(), 'abcd');
+  assert.equal(move('dabc')('d'), 1); // to the top
+  assert.equal(show(), 'dabc');
+  assert.equal(move('abcd')('d'), 1); // to the end
+  assert.equal(show(), 'abcd');
+  assert.equal(move('acbd')('c'), 1); // between two
+  assert.equal(show(), 'acbd');
+  all.push(make('e', 9000));
+  assert.equal(show(), 'eacbd', 'new notes go on top');
+  assert.equal(L.makeNote(JSON.parse(JSON.stringify(all.find(n => n.id === 'c')))).pos, all.find(n => n.id === 'c').pos, 'kept in backups');
+  assert.ok(!('pos' in make('x', 1)));
+});
+
+test('moving works between notes of the same moment, and any number of times', () => {
+  let all = 'abcdef'.split('').map(id => L.makeNote({ id, created: 1.8e12 }));
+  const show = () => L.selectNotes(all, [], { ...L.DEFAULTS, focus: false }).shown.map(n => n.id);
+  let seed = 7;
+  const rnd = n => (seed = (seed * 48271) % 2147483647) % n;
+  for (let i = 0; i < 3000; i++) {
+    const order = show(), [id] = order.splice(rnd(6), 1);
+    order.splice(i % 2 ? 1 : rnd(6), 0, id);
+    const out = L.placeNote(order.map(x => all.find(n => n.id === x)), id);
+    all = all.map(n => out.find(o => o.id === n.id) ?? n);
+    assert.deepEqual(show(), order);
+  }
+});

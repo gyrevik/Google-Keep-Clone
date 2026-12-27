@@ -1,6 +1,6 @@
 // Network first, so updates show up at once; cached copy when offline or the connection is slow.
-const CACHE = 'focus-notes-v8';
-const FILES = ['/', 'style.css', 'welcome.css', 'start.js', 'app.js', 'logic.js', 'merge.js', 'store.js', 'sync.js', 'icon.svg', 'icon-192.png', 'app.webmanifest'];
+const CACHE = 'focus-notes-v9';
+const FILES = ['/', 'style.css', 'welcome.css', 'start.js', 'app.js', 'logic.js', 'drag.js', 'merge.js', 'store.js', 'sync.js', 'icon.svg', 'icon-192.png', 'app.webmanifest'];
 const SLOW_MS = 2500;
 
 self.addEventListener('install', e => {

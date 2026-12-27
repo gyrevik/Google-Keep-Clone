@@ -53,6 +53,29 @@ export function inView(note, s) {
   return !note.archived && matchesLabels(note, s);
 }
 
+// Highest first. `pos` is only there once a note has been moved; it's on the same scale as `created`, so new notes go on top.
+const place = n => n.pos ?? n.created;
+const byPlace = (a, b) => place(b) - place(a) || (a.id < b.id ? -1 : 1);
+
+/**
+ * `list` is a group of notes in its new order, and `id` the one that moved. Returns the notes to save:
+ * just that one, unless its new neighbours are too close together to fit it between them.
+ */
+export function placeNote(list, id) {
+  const i = list.findIndex(n => n.id === id);
+  if (i < 0 || list.length < 2) return [];
+  for (let lo = i, hi = i; ; lo = Math.max(0, lo - 1), hi = Math.min(list.length - 1, hi + 1)) {
+    const all = lo === 0 && hi === list.length - 1;
+    const count = hi - lo + 1;
+    const above = lo > 0 ? place(list[lo - 1]) : null;
+    const below = hi < list.length - 1 ? place(list[hi + 1]) : null;
+    const top = above ?? (below ?? Math.max(...list.map(place))) + (below === null ? 1 : count + 1);
+    const step = above !== null && below !== null ? (above - below) / (count + 1) : 1;
+    if (!all && step < 0.01) continue;
+    return list.slice(lo, hi + 1).map((n, k) => ({ ...n, pos: top - step * (k + 1) }));
+  }
+}
+
 /** @returns {{shown: object[], elsewhere: number}} elsewhere = search matches outside the current view */
 export function selectNotes(notes, labels, s, query = '', everywhere = false) {
   const hits = notes.filter(n => matchesSearch(n, labels, query));
@@ -61,7 +84,7 @@ export function selectNotes(notes, labels, s, query = '', everywhere = false) {
   const shown = hits.filter(n => inView(n, s) || (searching && everywhere && reachable(n)));
   const seen = new Set(shown);
   const elsewhere = searching ? hits.filter(n => reachable(n) && !seen.has(n)).length : 0;
-  shown.sort((a, b) => b.created - a.created);
+  shown.sort(byPlace);
   return { shown, elsewhere };
 }
 
@@ -106,6 +129,7 @@ export function makeNote(raw = {}) {
     trashed: raw.trashed ? time(raw.trashed, now) : null,
     created: time(raw.created, now),
     updated: time(raw.updated, now),
+    ...(Number.isFinite(raw.pos) && { pos: raw.pos }),
   };
 }
 

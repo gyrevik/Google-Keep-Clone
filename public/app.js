@@ -1,6 +1,7 @@
 import * as L from './logic.js';
 import * as store from './store.js';
 import { createSync, locked } from './sync.js';
+import { makeDraggable } from './drag.js';
 import { conflictCopy, mergeDuplicateLabels } from './merge.js';
 
 const $ = id => document.getElementById(id);
@@ -547,12 +548,20 @@ function card(n) {
       items.length > 10 && h('div', { class: 'dim' }, `+ ${items.length - 10} more`),
     ];
   return h('article', {
-    class: `note${n.hidden ? ' ghost' : ''}`, 'data-color': n.color, 'data-k': `note${n.id}`, tabindex: '0',
+    class: `note${n.hidden ? ' ghost' : ''}`, 'data-color': n.color, 'data-k': `note${n.id}`, 'data-id': n.id, tabindex: '0',
     'aria-label': n.title || n.text.slice(0, 60) || 'Note',
     onclick: e => { if (!e.target.closest('button, input, a') && !String(getSelection())) open(); },
     onkeydown: e => { if (e.key === 'Enter' && e.target === e.currentTarget) { e.preventDefault(); open(); } },
   }, n.title && h('h3', {}, n.title), body, chips(n), h('div', { class: 'acts' }, actions(n)));
 }
+const drag = makeDraggable(main, {
+  canDrag: () => s.view !== 'trash' && !(narrow.matches && !document.body.classList.contains('noside')),
+  drop: (order, id) => {
+    const moved = L.placeNote(order.map(getNote).filter(Boolean), id);
+    if (moved.length) commit({ notes: moved });
+  },
+  ended: () => render(),
+});
 // Masonry: 1px grid rows, each card spanning its own height.
 function layoutGrid() {
   const cards = [...main.querySelectorAll('.note')];
@@ -575,6 +584,7 @@ function emptyTrash() {
   if (confirm(`Delete everything in the trash (${ids.length}) forever? This cannot be undone.`)) commit({ delNotes: ids });
 }
 function renderMain() {
+  if (drag.active()) return; // drawn again when the note is dropped
   const scroll = main.scrollTop;
   const { shown, elsewhere } = visible();
   const out = [];
