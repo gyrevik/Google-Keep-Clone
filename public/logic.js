@@ -3,22 +3,18 @@
 export const UNLABELED = '__unlabeled__';
 export const COLORS = ['default', 'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'cerulean', 'purple', 'pink', 'brown', 'gray'];
 export const DEFAULTS = {
-  focus: true, sticky: true, conceal: true, // the three switches; `conceal` is shown reversed, as "Show hidden notes"
+  focus: true, sticky: true, conceal: true, // the three switches. Shown reversed: `focus` as "Show notes in folders", `conceal` as "Show hidden notes"
   match: 'all', // 'all' | 'any'
   selected: [],
-  auto: true, // nothing picked by hand: `selected` and `match` follow defaultView()
+  auto: true, // no label picked: the default view
   view: 'notes', // 'notes' | 'folder' | 'archive' | 'trash'
   folder: null, // the open one, in the folder view
   closed: [], // folders whose subfolders are folded away in the sidebar
 };
 export const LINKS = 'Links'; // the label given to links shared from other apps
 
-/** Until someone picks labels, focus mode shows links and unlabeled notes. Call again when labels change. */
-export function defaultView(s, labels) {
-  if (!s.auto) return s;
-  const links = labels.filter(l => l.name.trim().toLowerCase() === LINKS.toLowerCase()).map(l => l.id);
-  return { ...s, match: 'any', selected: s.focus ? [...links, UNLABELED] : [] };
-}
+/** With no label picked, all notes show except those in folders. Call again when labels change: a picked one may be gone. */
+export const defaultView = s => (s.auto || !s.selected.length ? { ...s, auto: true, match: 'all', selected: [] } : s);
 
 export function cleanSettings(raw, labels, folders = []) {
   const s = { ...DEFAULTS };
@@ -32,11 +28,11 @@ export function cleanSettings(raw, labels, folders = []) {
   s.selected = Array.isArray(raw?.selected) ? raw.selected.filter(id => known.has(id)) : [];
   // Saved before there was a default view: keep it only where the default would hide notes that show now.
   s.auto = typeof raw?.auto === 'boolean' ? raw.auto : !(raw?.focus === false && s.selected.length);
-  return defaultView(s, labels);
+  return defaultView(s);
 }
 
 export function matchesLabels(note, s) {
-  if (!s.selected.length) return !s.focus;
+  if (!s.selected.length) return true;
   const has = id => (id === UNLABELED ? !note.labels.length : note.labels.includes(id));
   return s.match === 'any' ? s.selected.some(has) : s.selected.every(has);
 }

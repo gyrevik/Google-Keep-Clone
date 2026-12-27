@@ -1,6 +1,6 @@
 # Notelamp
 
-A Keep-style notes app that shows only the notes whose labels you select.
+A Keep-style notes app: select labels to see only their notes, and put notes away in folders.
 
 **Run:** double-click `start.cmd` (needs Node), or `npm start` and open http://localhost:4747. **Test:** `npm test`.
 
@@ -9,7 +9,7 @@ New visitors see a welcome page (`#welcome` in `public/index.html`, styled by `w
 The user guide is `public/help.html`. Update it when something it describes changes.
 
 ## The three switches
-- **Focus mode**: on, only notes with the selected labels show. It starts with "Links" and Unlabeled; the first label you pick replaces them; click **Notes** to get back to that. Off, all notes show, like Keep.
+- **Show notes in folders** (`focus` in the code, reversed): off, the Notes view shows all notes except those in folders. On, it shows them too, like Keep.
 - **Select several labels** (`sticky` in the code): on, label clicks add up; choose All or Any matching. Off, one label at a time.
 - **Show hidden notes** (`conceal` in the code, reversed): off, notes marked Hide disappear. On, they show dimmed. This is not security.
 
@@ -18,7 +18,7 @@ Trash always shows everything in it, and is never emptied automatically.
 ## Folders
 A note can have many labels but is in one folder, and folders can hold folders: click **+** next to a folder, or **New subfolder** inside it. Right-click a folder to rename, move or delete it. Drag notes and folders onto a folder in the sidebar, or onto its tile above the notes when the sidebar is closed. Drop them on **Notes** to take them out.
 Without a mouse: **Move to folder** on a note, or **Move folder** in an open folder.
-- Notes in folders leave the default view, which is for what isn't put away yet. Picking a label, searching or turning Focus mode off still finds them.
+- Notes in folders leave the default view, which is for what isn't put away yet. Picking a label, searching or turning on **Show notes in folders** still finds them.
 - Deleting a folder deletes no notes: what's inside moves up one level.
 
 ## Arranging notes

@@ -94,7 +94,7 @@ async function commit(change) {
   folders = upsert(folders, change.folders).filter(f => !change.delFolders?.includes(f.id));
   if (s.view === 'folder' && !getFolder(s.folder)) s = { ...s, view: 'notes', folder: null };
   s.selected = s.selected.filter(id => id === L.UNLABELED || labels.some(l => l.id === id));
-  s = L.defaultView(s, labels);
+  s = L.defaultView(s);
   enter();
   render();
   try {
@@ -113,7 +113,7 @@ function patch(id, p) {
   if (n) commit({ notes: [{ ...n, ...p, updated: Date.now() }] });
 }
 function setSettings(next) {
-  s = L.defaultView(next, labels);
+  s = L.defaultView(next);
   everywhere = false;
   localStorage.setItem('focus-notes-settings', JSON.stringify(s));
   render();
@@ -687,7 +687,6 @@ function emptyState() {
   if (s.view === 'folder') return ['No notes in this folder', 'Drag notes onto it, or write one here.'];
   if (!notes.length) return ['Ready when you are', 'Write a note, or use Import to bring in notes from Google Keep.'];
   if (L.isInbox(s) && notes.some(n => n.folder)) return ['Everything is put away', 'Open a folder or pick a label to see its notes.'];
-  if (!s.selected.length && s.focus) return ['Nothing selected', 'Pick a label on the left to see its notes. Pick several to narrow down.'];
   if (s.selected.length > 1 && s.match === 'all') return ['No notes have all of these labels', 'Switch to Any to see notes with at least one.'];
   return ['No notes here', ''];
 }
@@ -730,8 +729,6 @@ function renderSide() {
   const scroll = side.scrollTop;
   const active = notes.filter(n => !n.trashed && !n.archived && !(s.conceal && n.hidden));
   const inNotes = s.view === 'notes';
-  // What the default view leaves out isn't counted there either.
-  const loose = id => n => !(inNotes && L.isInbox(s) && s.selected.includes(id) && n.folder);
   const nav = (ic, name, on, onclick, k, count) => h('button', { class: 'nav', 'aria-pressed': String(on), 'data-k': k, onclick },
     icon(ic), h('span', { class: 'name' }, name), count != null && h('span', { class: 'count' }, String(count)));
   const label = (ic, id, name, count) => nav(ic, name, inNotes && s.selected.includes(id), () => setSettings(L.clickLabel(s, id)), `l${id}`, count);
@@ -739,7 +736,7 @@ function renderSide() {
     h('input', { type: 'checkbox', role: 'switch', checked: s[key] === onValue, 'data-k': key, onchange: e => setSettings({ ...s, [key]: e.target.checked === onValue }) }));
   const seg = (m, name, title) => h('button', { 'aria-pressed': String(s.match === m), 'data-k': `m${m}`, title, onclick: () => setSettings(L.setMatch(s, m)) }, name);
 
-  const notesNav = nav('note', 'Notes', inNotes && (s.auto || !s.selected.length), () => setSettings(L.clickNotes(s)), 'notes');
+  const notesNav = nav('note', 'Notes', inNotes && s.auto, () => setSettings(L.clickNotes(s)), 'notes');
   notesNav.dataset.drop = ''; // dropping something here takes it out of its folder
   const tree = L.folderTree(folders);
   const folderRow = f => {
@@ -757,14 +754,14 @@ function renderSide() {
     h('div', { class: 'sec' }, 'Folders', h('button', { onclick: e => nameFolder(e.currentTarget, null) }, 'New')),
     ...tree.filter(f => !f.path.slice(0, -1).some(id => s.closed.includes(id))).map(folderRow),
     h('div', { class: 'sec' }, 'Labels', h('span', {},
-      s.selected.length > 0 && h('button', { onclick: () => setSettings({ ...s, auto: false, selected: [] }) }, 'Clear'),
+      s.selected.length > 0 && h('button', { onclick: () => setSettings({ ...s, auto: true }) }, 'Clear'),
       h('button', { onclick: openLabels }, 'Edit'))),
     s.selected.length > 1 ? h('div', { class: 'sec tight' }, 'Match', h('span', { class: 'seg' },
       seg('all', 'All', 'Notes with every selected label'), seg('any', 'Any', 'Notes with at least one selected label'))) : '',
-    ...sorted().map(l => label('tag', l.id, l.name, active.filter(n => n.labels.includes(l.id)).filter(loose(l.id)).length)),
-    label('untag', L.UNLABELED, 'Unlabeled', active.filter(n => !n.labels.length).filter(loose(L.UNLABELED)).length),
+    ...sorted().map(l => label('tag', l.id, l.name, active.filter(n => n.labels.includes(l.id)).length)),
+    label('untag', L.UNLABELED, 'Unlabeled', active.filter(n => !n.labels.length).length),
     h('div', { class: 'sec' }, 'View'),
-    toggle('focus', 'Focus mode', s.focus ? 'Only selected labels show' : 'All notes show, like Keep'),
+    toggle('focus', 'Show notes in folders', s.focus ? 'They stay in their folders' : 'Notes lists them too', false),
     toggle('sticky', 'Select several labels', s.sticky ? 'Show notes by label combination' : 'One label at a time'),
     toggle('conceal', 'Show hidden notes', s.conceal ? 'They stay out of sight' : 'They show dimmed', false),
     h('div', { class: 'sec' }, 'More'),

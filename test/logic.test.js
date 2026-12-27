@@ -8,8 +8,8 @@ const notes = [n('both', ['w', 'u']), n('work', ['w']), n('urgent', ['u']), n('n
   n('hid', ['w'], { hidden: true }), n('arch', ['w'], { archived: true }), n('bin', ['w'], { trashed: 5, hidden: true })];
 const ids = (s, q, e) => L.selectNotes(notes, labels, { ...L.DEFAULTS, ...s }, q, e).shown.map(x => x.id).sort();
 
-test('focus mode shows nothing until a label is selected; off shows all', () => {
-  assert.deepEqual(ids({}), []);
+test('all notes show until a label is selected', () => {
+  assert.deepEqual(ids({}), ['both', 'none', 'urgent', 'work']);
   assert.deepEqual(ids({ focus: false }), ['both', 'none', 'urgent', 'work']);
 });
 test('label combinations: all, any, unlabeled', () => {
@@ -48,24 +48,21 @@ test('new notes inherit the selected labels, unless unlabeled notes show too', (
 test('settings drop deleted labels and bad values', () => {
   assert.deepEqual(L.cleanSettings({ selected: ['w', 'gone'], match: 'x', focus: 'no', auto: false }, labels), { ...L.DEFAULTS, auto: false, selected: ['w'] });
 });
-test('default view: links and unlabeled notes, until labels are picked', () => {
-  const all = [...labels, { id: 'l', name: 'links ' }], U = L.UNLABELED;
-  const first = L.cleanSettings(null, labels);
-  assert.deepEqual([first.selected, first.match], [[U], 'any']);
-  assert.deepEqual(L.defaultView(first, all).selected, ['l', U]); // the label arrived later
-  const old = raw => L.cleanSettings(raw, all).selected;
-  assert.deepEqual(old({ selected: ['w'] }), ['l', U]);
-  assert.deepEqual(old({ selected: [], focus: false }), []);
-  assert.deepEqual(old({ selected: ['w'], focus: false }), ['w']);
-  const picked = L.clickLabel(L.cleanSettings(null, all), 'w');
-  assert.deepEqual([picked.selected, picked.match], [['w'], 'all']); // starts fresh
-  assert.deepEqual(L.cleanSettings(picked, all).selected, ['w']);
+test('default view: every note outside a folder, until labels are picked', () => {
+  const plain = s => s.auto && !s.selected.length, first = L.cleanSettings(null, labels);
+  assert.ok(plain(first));
+  const old = raw => L.cleanSettings(raw, labels);
+  assert.ok(plain(old({ auto: true, match: 'any', selected: [L.UNLABELED] }))); // saved when it was links and unlabeled
+  assert.ok(plain(old({ selected: ['w'] })));
+  assert.ok(plain(old({ auto: false, selected: ['gone'] }))); // the picked label was deleted
+  assert.deepEqual(old({ selected: ['w'], focus: false }).selected, ['w']);
+  const picked = L.clickLabel(first, 'w');
+  assert.deepEqual([picked.selected, picked.match], [['w'], 'all']);
+  assert.deepEqual(old(picked).selected, ['w']);
   assert.deepEqual(L.clickLabel(picked, 'u').selected, ['w', 'u']);
-  assert.deepEqual(L.clickLabel(L.cleanSettings(null, all), 'l').selected, ['l']); // also one of the default ones
-  assert.deepEqual(L.defaultView(L.clickLabel(picked, 'w'), all).selected, ['l', U]); // the last one off again
-  assert.deepEqual(L.defaultView(L.clickNotes(picked), all).selected, ['l', U]);
-  assert.deepEqual(L.defaultView(L.clickNotes({ ...picked, view: 'archive' }), all).selected, ['w']);
-  assert.deepEqual(L.cleanSettings({ selected: [], auto: false }, all).selected, []); // cleared by hand
+  assert.ok(plain(L.defaultView(L.clickLabel(picked, 'w')))); // the last one off again
+  assert.ok(plain(L.defaultView(L.clickNotes(picked))));
+  assert.deepEqual(L.defaultView(L.clickNotes({ ...picked, view: 'archive' })).selected, ['w']);
 });
 test('Takeout import maps fields, reuses labels, and is repeatable', () => {
   const json = { title: 'Buy', isTrashed: false, isPinned: true, isArchived: false, color: 'CERULEAN',
