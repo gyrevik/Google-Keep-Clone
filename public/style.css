@@ -47,6 +47,8 @@ aside { width: 262px; flex: none; overflow: auto; padding: 10px 10px 24px; borde
 
 .branch { display: flex; align-items: center; }
 .branch .nav { min-width: 0; padding-left: 6px; }
+.add { color: var(--dim); padding: 6px; }
+.add svg { width: 16px; height: 16px; }
 .twist { width: 26px; flex: none; padding: 4px; }
 .twist svg { width: 16px; height: 16px; transition: transform .12s; }
 .twist[aria-expanded=true] svg { transform: rotate(90deg); }
@@ -64,6 +66,8 @@ main { flex: 1; min-width: 0; overflow: auto; scrollbar-gutter: stable; padding:
 .folders.roots { display: none; }
 .noside .folders.roots { display: flex; } /* the sidebar lists them otherwise */
 .tile { display: flex; align-items: center; gap: 9px; max-width: 100%; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); padding: 9px 13px; }
+.tile.new { border-style: dashed; color: var(--dim); }
+.dragging .tile.new { visibility: hidden; }
 .tile .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tile .count { color: var(--dim); font-size: 12px; }
 .dragging .folders { position: sticky; top: 0; z-index: 4; max-height: 40dvh; overflow: auto; } /* always within reach */

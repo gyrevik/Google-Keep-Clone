@@ -40,7 +40,7 @@ const PATHS = {
   x: 'M6 6l12 12M18 6 6 18',
   sync: 'M4 11a8 8 0 0 1 14-4l2 2M20 4v5h-5M20 13a8 8 0 0 1-14 4l-2-2M4 20v-5h5',
   folder: 'M3 6h6l2 3h10v10H3z',
-  folderPlus: 'M3 6h6l2 3h10v10H3zM12 11v6M9 14h6',
+  plus: 'M12 5v14M5 12h14',
   move: 'M3 6h6l2 3h10v10H3zM8 14h7M12.500 11.500 15 14l-2.500 2.500',
   pencil: 'M4 20l1-4L16 5l3 3L8 19z',
   open: 'M9 6l6 6-6 6',
@@ -196,8 +196,9 @@ const toggleFolder = id => setSettings({ ...s, closed: s.closed.includes(id) ? s
 const countIn = id => notes.filter(n => n.folder === id && !n.trashed && !n.archived && !(s.conceal && n.hidden)).length;
 function folderTiles(parent) {
   const list = L.folderTree(folders).filter(f => f.parent === parent);
-  return list.length ? h('div', { class: `folders${parent ? '' : ' roots'}` }, list.map(f => h('button', { class: 'tile', 'data-folder': f.id, 'data-drop': f.id, 'data-k': `t${f.id}`, onclick: () => openFolder(f.id) },
-    icon('folder'), h('span', { class: 'name' }, f.name), h('span', { class: 'count' }, String(countIn(f.id)))))) : '';
+  return list.length || parent ? h('div', { class: `folders${parent ? '' : ' roots'}` }, list.map(f => h('button', { class: 'tile', 'data-folder': f.id, 'data-drop': f.id, 'data-k': `t${f.id}`, onclick: () => openFolder(f.id) },
+    icon('folder'), h('span', { class: 'name' }, f.name), h('span', { class: 'count' }, String(countIn(f.id))))),
+    parent && h('button', { class: 'tile new', onclick: e => nameFolder(e.currentTarget, null, parent) }, icon('plus'), 'New subfolder')) : '';
 }
 function folderHead() {
   const tree = L.folderTree(folders), f = tree.find(x => x.id === s.folder);
@@ -205,7 +206,6 @@ function folderHead() {
     h('nav', { 'aria-label': 'Folder' }, h('button', { 'data-drop': '', onclick: () => openFolder(null) }, 'Notes'),
       f.path.flatMap(id => ['/', h('button', { 'data-drop': id, 'aria-current': id === f.id ? 'page' : null, onclick: () => openFolder(id) }, folderName(id))])),
     h('span', {},
-      iconBtn('folderPlus', 'New folder in here', e => nameFolder(e.currentTarget, null, f.id)),
       iconBtn('pencil', 'Rename folder', e => nameFolder(e.currentTarget, f)),
       iconBtn('move', 'Move folder', e => folderMenu(e.currentTarget, f.parent, to => L.canMoveFolder(folders, f.id, to), to => moveFolder(f.id, to))),
       iconBtn('trash', 'Delete folder', () => deleteFolder(f.id))));
@@ -726,7 +726,8 @@ function renderSide() {
     const shut = s.closed.includes(f.id);
     const b = nav('folder', f.name, s.view === 'folder' && s.folder === f.id, () => openFolder(f.id), `f${f.id}`, countIn(f.id));
     Object.assign(b.dataset, { folder: f.id, drop: f.id });
-    const row = h('div', { class: 'branch' }, f.kids ? h('button', { class: 'icon twist', 'aria-expanded': String(!shut), 'aria-label': `Subfolders of ${f.name}`, 'data-k': `x${f.id}`, onclick: () => toggleFolder(f.id) }, icon('open')) : h('span', { class: 'twist' }), b);
+    const row = h('div', { class: 'branch' }, f.kids ? h('button', { class: 'icon twist', 'aria-expanded': String(!shut), 'aria-label': `Subfolders of ${f.name}`, 'data-k': `x${f.id}`, onclick: () => toggleFolder(f.id) }, icon('open')) : h('span', { class: 'twist' }), b,
+      iconBtn('plus', `New subfolder in ${f.name}`, e => nameFolder(e.currentTarget, null, f.id), { class: 'icon add' }));
     row.style.paddingLeft = `${Math.min(f.depth, 8) * 14}px`;
     return row;
   };
