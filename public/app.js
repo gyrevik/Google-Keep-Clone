@@ -676,7 +676,10 @@ function card(n) {
 const drag = makeDraggable(main, side, {
   canDrag: () => s.view !== 'trash' && !(narrow.matches && !document.body.classList.contains('noside')),
   drop: (order, id) => {
-    const moved = L.placeNote(order.map(getNote).filter(Boolean), id);
+    // Notes further down that aren't drawn yet count too, or "last" would be the wrong place.
+    const pinned = getNote(id)?.pinned, drawn = new Set(order);
+    const below = visible().shown.filter(n => !drawn.has(n.id) && (!pinnedApart() || n.pinned === pinned));
+    const moved = L.placeNote([...order.map(getNote).filter(Boolean), ...below], id);
     if (moved.length) commit({ notes: moved });
   },
   canPut: (kind, id, to) => (kind === 'note' || L.canMoveFolder(folders, id, to)),
@@ -689,12 +692,36 @@ const drag = makeDraggable(main, side, {
   ended: () => render(),
 });
 // Masonry: 1px grid rows, each card spanning its own height.
-function layoutGrid() {
-  const cards = [...main.querySelectorAll('.note')];
+function layoutGrid(cards = [...main.querySelectorAll('.note')]) {
   const heights = cards.map(c => c.offsetHeight);
   cards.forEach((c, i) => { c.style.gridRowEnd = `span ${heights[i] + 12}`; });
 }
-new ResizeObserver(layoutGrid).observe(main);
+new ResizeObserver(() => { layoutGrid(); fillScreen(); }).observe(main);
+
+// Notes are drawn in batches, the next one before you scroll to the end of the last.
+const BATCH = 60, AHEAD_PX = 1500;
+let waiting = []; // shown in this view, but not drawn yet
+let drawnView = '';
+const pinnedApart = () => s.view === 'notes' || s.view === 'folder';
+function drawNotes(count) {
+  const batch = waiting.splice(0, count), cards = [];
+  for (const top of [true, false]) {
+    const group = batch.filter(n => (pinnedApart() && n.pinned) === top).map(card);
+    if (!group.length) continue;
+    let grid = main.querySelector(`.grid[data-top="${top}"]`);
+    if (!grid) {
+      if (top || main.querySelector('.grid')) main.append(h('h2', {}, top ? 'Pinned' : 'Others'));
+      main.append(grid = h('div', { class: 'grid', 'data-top': String(top) }));
+    }
+    grid.append(...group);
+    cards.push(...group);
+  }
+  layoutGrid(cards);
+}
+function fillScreen() {
+  while (waiting.length && main.clientHeight && main.scrollHeight - main.scrollTop - main.clientHeight < AHEAD_PX) drawNotes(BATCH);
+}
+main.addEventListener('scroll', fillScreen, { passive: true });
 
 function emptyState() {
   if (search.value.trim()) return ['No matches in this view', ''];
@@ -712,10 +739,13 @@ function emptyTrash() {
 }
 function renderMain() {
   if (drag.active()) return;
-  const scroll = main.scrollTop;
+  // The same view keeps its place; another one starts at the top.
+  const view = JSON.stringify([s.view, s.folder, s.selected, s.match, search.value, everywhere]), same = view === drawnView;
+  const scroll = same ? main.scrollTop : 0, count = same ? main.querySelectorAll('.note').length : 0;
+  drawnView = view;
   const { shown, elsewhere } = visible();
   const out = [];
-  const writable = s.view === 'notes' || s.view === 'folder';
+  const writable = pinnedApart();
   if (s.view === 'folder') out.push(folderHead());
   if (writable) {
     out.push(h('div', { class: 'composer' }, h('button', { 'data-k': 'new', onclick: () => newNote('text') }, 'Take a note…'), iconBtn('list', 'New list', () => newNote('list'))));
@@ -732,14 +762,11 @@ function renderMain() {
     const [title, hint] = emptyState();
     out.push(h('div', { class: 'empty' }, h('b', {}, title), hint));
   }
-  const pinned = writable ? shown.filter(n => n.pinned) : [];
-  const rest = shown.filter(n => !pinned.includes(n));
-  if (pinned.length) out.push(h('h2', {}, 'Pinned'), h('div', { class: 'grid' }, pinned.map(card)));
-  if (pinned.length && rest.length) out.push(h('h2', {}, 'Others'));
-  if (rest.length) out.push(h('div', { class: 'grid' }, rest.map(card)));
   main.replaceChildren(...out);
-  layoutGrid();
+  waiting = writable ? [...shown.filter(n => n.pinned), ...shown.filter(n => !n.pinned)] : shown;
+  drawNotes(Math.max(BATCH, count));
   main.scrollTop = scroll;
+  fillScreen();
 }
 function renderSide() {
   const scroll = side.scrollTop;
