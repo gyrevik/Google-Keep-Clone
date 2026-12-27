@@ -14,7 +14,7 @@ New visitors see a welcome page (`#welcome` in `public/index.html`, styled by `w
 Trash always shows everything in it, and is never emptied automatically.
 
 ## Folders
-A note can have many labels but is in one folder, and folders can hold folders: click **+** next to a folder, or **New subfolder** inside it. Drag notes and folders onto a folder in the sidebar, or onto its tile above the notes when the sidebar is closed. Drop them on **Notes** to take them out.
+A note can have many labels but is in one folder, and folders can hold folders: click **+** next to a folder, or **New subfolder** inside it. Right-click a folder to rename, move or delete it. Drag notes and folders onto a folder in the sidebar, or onto its tile above the notes when the sidebar is closed. Drop them on **Notes** to take them out.
 Without a mouse: **Move to folder** on a note, or **Move folder** in an open folder.
 - Notes in folders leave the default view, which is for what isn't put away yet. Picking a label, searching or turning Focus mode off still finds them.
 - Deleting a folder deletes no notes: what's inside moves up one level.

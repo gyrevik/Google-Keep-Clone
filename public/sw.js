@@ -1,5 +1,5 @@
 // Network first, so updates show up at once; cached copy when offline or the connection is slow.
-const CACHE = 'focus-notes-v11';
+const CACHE = 'focus-notes-v12';
 const FILES = ['/', 'style.css', 'welcome.css', 'start.js', 'app.js', 'logic.js', 'drag.js', 'merge.js', 'store.js', 'sync.js', 'icon.svg', 'icon-192.png', 'app.webmanifest'];
 const SLOW_MS = 2500;
 

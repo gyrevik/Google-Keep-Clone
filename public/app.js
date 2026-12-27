@@ -192,6 +192,25 @@ function folderMenu(anchor, current, allowed, pick) {
   openMenu(anchor, menu);
   menu.querySelector('button:enabled')?.focus();
 }
+const pickPlace = (anchor, id) => folderMenu(anchor, getFolder(id).parent ?? null, to => L.canMoveFolder(folders, id, to), to => moveFolder(id, to));
+/** Right-click, or the keyboard's menu key. On a touch screen, holding a folder drags it instead. */
+function folderContext(e) {
+  const el = e.target.closest('[data-folder]');
+  if (!el || e.pointerType === 'touch') return;
+  e.preventDefault();
+  const id = el.dataset.folder;
+  // The folder may have been redrawn since, by a sync.
+  const anchor = () => (el.isConnected ? el : document.querySelector(`[data-folder="${CSS.escape(id)}"]`) ?? side);
+  const item = (ic, name, fn) => h('button', { type: 'button', class: 'nav', onclick: () => { menu.hidePopover(); if (getFolder(id)) fn(); } }, icon(ic), h('span', { class: 'name' }, name));
+  const menu = h('div', { class: 'menu' },
+    item('pencil', 'Rename', () => nameFolder(anchor(), getFolder(id))),
+    item('plus', 'New subfolder', () => nameFolder(anchor(), null, id)),
+    item('move', 'Move to…', () => pickPlace(anchor(), id)),
+    item('trash', 'Delete', () => deleteFolder(id)));
+  openMenu(el, menu);
+  menu.querySelector('button').focus();
+}
+for (const el of [side, main]) el.addEventListener('contextmenu', folderContext);
 const toggleFolder = id => setSettings({ ...s, closed: s.closed.includes(id) ? s.closed.filter(x => x !== id) : [...s.closed, id] });
 const countIn = id => notes.filter(n => n.folder === id && !n.trashed && !n.archived && !(s.conceal && n.hidden)).length;
 function folderTiles(parent) {
@@ -207,7 +226,7 @@ function folderHead() {
       f.path.flatMap(id => ['/', h('button', { 'data-drop': id, 'aria-current': id === f.id ? 'page' : null, onclick: () => openFolder(id) }, folderName(id))])),
     h('span', {},
       iconBtn('pencil', 'Rename folder', e => nameFolder(e.currentTarget, f)),
-      iconBtn('move', 'Move folder', e => folderMenu(e.currentTarget, f.parent, to => L.canMoveFolder(folders, f.id, to), to => moveFolder(f.id, to))),
+      iconBtn('move', 'Move folder', e => pickPlace(e.currentTarget, f.id)),
       iconBtn('trash', 'Delete folder', () => deleteFolder(f.id))));
 }
 
