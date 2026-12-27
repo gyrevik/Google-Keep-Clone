@@ -1,5 +1,5 @@
-// Talks to the Focus Notes sync endpoint. No chrome.* calls here, so it can be tested in Node.
-export const SITE = 'https://keepjacked.com'; // also listed in manifest.json, host_permissions
+// Talks to the Notelamp sync endpoint. No chrome.* calls here, so it can be tested in Node.
+export const SITE = 'https://notelamp.app'; // also listed in manifest.json, host_permissions
 export const NO_STATE = { epoch: null, cursor: 0, labels: {} };
 
 /** Chrome adds the site's own sign-in cookie, so whoever is signed in there is signed in here. */
@@ -11,11 +11,11 @@ export async function call(name, body) {
       ...(body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
     });
   } catch {
-    throw new Error("Couldn't reach Focus Notes");
+    throw new Error("Couldn't reach Notelamp");
   }
   if (r.ok) return r.json();
   const { error } = await r.json().catch(() => ({}));
-  throw Object.assign(new Error(error ?? `Focus Notes answered ${r.status}`), { status: r.status });
+  throw Object.assign(new Error(error ?? `Notelamp answered ${r.status}`), { status: r.status });
 }
 
 /** Reads what changed since last time and remembers only the label names. */

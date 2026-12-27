@@ -1,4 +1,4 @@
-package com.keepjacked.app;
+package app.notelamp;
 
 import android.content.Intent;
 import android.net.Uri;

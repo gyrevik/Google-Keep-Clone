@@ -9,7 +9,7 @@ async function showWho() {
   } catch (e) {
     if (e.status !== 401) { who.textContent = e.message; return; }
     const a = document.createElement('a');
-    Object.assign(a, { href: `${SITE}/api/login`, target: '_blank', textContent: 'Sign in to Focus Notes' });
+    Object.assign(a, { href: `${SITE}/api/login`, target: '_blank', textContent: 'Sign in to Notelamp' });
     who.replaceChildren(a, ' to start saving pages.');
   }
 }

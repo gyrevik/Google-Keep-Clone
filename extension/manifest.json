@@ -1,13 +1,13 @@
 {
   "manifest_version": 3,
-  "name": "Save to Focus Notes",
+  "name": "Save to Notelamp",
   "description": "Click to save the current page's address as a note.",
-  "version": "2.1",
+  "version": "2.2",
   "minimum_chrome_version": "120",
   "icons": { "192": "icon.png" },
-  "action": { "default_title": "Save this page to Focus Notes" },
+  "action": { "default_title": "Save this page to Notelamp" },
   "background": { "service_worker": "background.js", "type": "module" },
   "options_ui": { "page": "options.html", "open_in_tab": true },
   "permissions": ["tabs", "storage"],
-  "host_permissions": ["https://keepjacked.com/*"]
+  "host_permissions": ["https://notelamp.app/*"]
 }

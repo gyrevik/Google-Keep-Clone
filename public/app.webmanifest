@@ -1,6 +1,6 @@
 {
-  "name": "Focus Notes",
-  "short_name": "Notes",
+  "name": "Notelamp",
+  "short_name": "Notelamp",
   "start_url": "/",
   "display": "standalone",
   "share_target": {

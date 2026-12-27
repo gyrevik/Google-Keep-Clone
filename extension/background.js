@@ -38,8 +38,8 @@ async function save(tab, reading) {
     // What we remember about labels belongs to one account.
     const next = await saveLink(body => call('sync', { ...body, user: me.id }), user === me.id ? state : undefined, page, label);
     await chrome.storage.local.set({ state: next, user: me.id });
-    await badge(tab.id, '✓', '#2b8a3e', 'Saved to Focus Notes');
-    setTimeout(() => badge(tab.id, '', '#2b8a3e', 'Save this page to Focus Notes'), 3000);
+    await badge(tab.id, '✓', '#2b8a3e', 'Saved to Notelamp');
+    setTimeout(() => badge(tab.id, '', '#2b8a3e', 'Save this page to Notelamp'), 3000);
   } catch (e) {
     await badge(tab.id, '!', '#c92a2a', `Not saved: ${e.message}`);
     if (e.status === 401) chrome.tabs.create({ url: `${SITE}/api/login` });

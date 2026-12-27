@@ -1,4 +1,4 @@
-# Focus Notes
+# Notelamp
 
 A Keep-style notes app that shows only the notes whose labels you select.
 
@@ -42,7 +42,7 @@ Text, checklists, labels, colors, pins, archive and trash come across; images an
 
 ## Sharing from a phone
 Shared links become new notes labeled "Links".
-- **Android:** open the site in Chrome, choose **Install app**, then pick Focus Notes in any app's share menu.
+- **Android:** open the site in Chrome, choose **Install app**, then pick Notelamp in any app's share menu.
 - **iPhone:** web apps can't join the share menu, but a Shortcut can. Make one that accepts URLs from the share sheet, runs **URL Encode** on the input, then **Open URLs** with `https://<your site>/?share-url=` followed by the encoded text. It saves in Safari, so sign in there.
 
 ## Android app
@@ -55,7 +55,7 @@ Shared links become new notes labeled "Links".
 ## Chrome extension
 `extension/` adds a toolbar button that saves the current page's title and address as a new note, labeled "Links" by default.
 1. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose the `extension` folder.
-2. Sign in to Focus Notes in the same Chrome; the extension saves to whoever is signed in there. Pin the button from Chrome's puzzle-piece menu.
+2. Sign in to Notelamp in the same Chrome; the extension saves to whoever is signed in there. Pin the button from Chrome's puzzle-piece menu.
 
 The button shows a tick when the note is saved, or "!" if it wasn't (hover to see why). It saves to the hosted site, so it needs a connection.
 For a site at another address, change it in `extension/core.js` and `extension/manifest.json`.

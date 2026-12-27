@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Focus Notes</string>
-    <string name="site" translatable="false">https://keepjacked.com/</string>
-    <string name="asset_statements" translatable="false">[{\"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": {\"namespace\": \"web\", \"site\": \"https://keepjacked.com\"}}]</string>
+    <string name="app_name">Notelamp</string>
+    <string name="site" translatable="false">https://notelamp.app/</string>
+    <string name="asset_statements" translatable="false">[{\"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": {\"namespace\": \"web\", \"site\": \"https://notelamp.app\"}}]</string>
     <color name="brand">#3B5BDB</color>
 </resources>

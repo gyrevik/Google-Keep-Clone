@@ -16,7 +16,7 @@ const open = () => (dbp ??= new Promise((ok, no) => {
       db.createObjectStore('meta');
     }
   };
-  r.onblocked = () => no(new Error('Close other Focus Notes tabs, then reload'));
+  r.onblocked = () => no(new Error('Close other Notelamp tabs, then reload'));
   r.onsuccess = () => {
     // Let a newer version of the app in another tab upgrade the database.
     r.result.onversionchange = () => { r.result.close(); location.reload(); };

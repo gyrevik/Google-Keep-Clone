@@ -497,7 +497,7 @@ async function saveShared() {
 /* ---------- import / export ---------- */
 function exportBackup() {
   const url = URL.createObjectURL(new Blob([JSON.stringify({ app: 'focus-notes', version: 1, labels, notes }, null, 1)], { type: 'application/json' }));
-  h('a', { href: url, download: `focus-notes-${new Date().toISOString().slice(0, 10)}.json` }).click();
+  h('a', { href: url, download: `notelamp-${new Date().toISOString().slice(0, 10)}.json` }).click();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 file.addEventListener('change', async () => {
@@ -618,7 +618,7 @@ function renderSide() {
     nav('trash', 'Trash', s.view === 'trash', () => setSettings({ ...s, view: 'trash' }), 'trash'),
     h('button', { class: 'nav', 'data-k': 'sync', onclick: openAccount }, icon('sync'), h('span', { class: 'name' }, 'Account'), h('span', { class: 'count', 'data-sync': '' }, '')),
     h('div', { class: 'sec start' },
-      h('button', { onclick: () => file.click(), title: 'Google Takeout .json files, or a Focus Notes backup' }, 'Import'),
+      h('button', { onclick: () => file.click(), title: 'Google Takeout .json files, or a Notelamp backup' }, 'Import'),
       h('button', { onclick: exportBackup }, 'Export backup')),
   );
   setStatus(syncStatus.state, syncStatus.message);

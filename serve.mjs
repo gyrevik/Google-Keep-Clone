@@ -62,6 +62,6 @@ createServer(async (req, res) => {
     res.writeHead(404).end('Not found');
   }
 }).on('error', e => {
-  console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} is in use. Focus Notes is probably already running.` : e);
+  console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} is in use. Notelamp is probably already running.` : e);
   process.exit(1);
-}).listen(PORT, '127.0.0.1', () => console.log(`Focus Notes: http://localhost:${PORT}`));
+}).listen(PORT, '127.0.0.1', () => console.log(`Notelamp: http://localhost:${PORT}`));
