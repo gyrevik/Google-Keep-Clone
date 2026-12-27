@@ -178,14 +178,29 @@ function nameFolder(anchor, folder, parent = null) {
   input.focus();
   input.select();
 }
+/** Deletes a folder with everything in it: the notes go to the trash, archived ones stay in the archive. */
 function deleteFolder(id) {
-  const f = L.folderTree(folders).find(x => x.id === id);
+  const gone = L.folderTree(folders).filter(x => x.path.includes(id)), f = gone[0]; // it and all folders below, parents first
   if (!f) return;
-  const kids = folders.filter(x => x.parent === id), inside = notes.filter(n => n.folder === id);
-  if (!confirm(`Delete the folder "${f.name}"?${kids.length || inside.length ? ` No notes are deleted: what's inside moves up to ${folderName(f.parent)}.` : ''}`)) return;
-  if (s.folder === id) s = { ...s, view: f.parent ? 'folder' : 'notes', folder: f.parent };
-  commit({ delFolders: [id], folders: kids.map(x => ({ ...x, parent: f.parent })), notes: inside.map(n => ({ ...n, folder: f.parent })) });
+  const ids = new Set(gone.map(x => x.id)), inside = notes.filter(n => ids.has(n.folder));
+  const bin = inside.filter(n => !n.trashed && !n.archived).length, kept = inside.filter(n => !n.trashed && n.archived).length;
+  const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  if (!confirm([`Delete the folder "${f.name}"${gone.length > 1 ? ` and the ${count(gone.length - 1, 'folder')} inside it` : ''}?`,
+    bin && `${count(bin, 'note')} will move to the trash. You can restore notes from there.`,
+    kept && `${count(kept, 'archived note')} will stay in the archive.`].filter(Boolean).join('\n\n'))) return;
+  const now = Date.now();
+  if (s.view === 'folder' && ids.has(s.folder)) s = { ...s, view: f.parent ? 'folder' : 'notes', folder: f.parent };
+  commit({ delFolders: [...ids], notes: inside.map(n => ({ ...n, folder: null, trashed: n.trashed || (n.archived ? null : now) })) });
   setSettings(s);
+  toast(bin ? `Folder deleted, ${count(bin, 'note')} moved to trash` : 'Folder deleted', 'Undo', () => {
+    // New ids: other devices may already have been told that the old ones are gone.
+    const fresh = new Map(gone.map(x => [x.id, crypto.randomUUID()]));
+    const back = inside.map(n => [n, getNote(n.id)]).filter(([, cur]) => cur && !cur.folder);
+    commit({
+      folders: gone.map(x => ({ id: fresh.get(x.id), name: x.name, parent: fresh.get(x.parent) ?? (getFolder(x.parent) ? x.parent : null) })),
+      notes: back.map(([n, cur]) => ({ ...cur, folder: fresh.get(n.folder), trashed: cur.trashed === now ? null : cur.trashed })),
+    });
+  });
 }
 /** Lists all folders to pick from; `current` can't be picked. */
 function folderMenu(anchor, current, allowed, pick) {

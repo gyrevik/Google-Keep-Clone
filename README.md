@@ -20,7 +20,7 @@ Trash always shows everything in it, and is never emptied automatically.
 A note can have many labels but is in one folder, and folders can hold folders: click **+** next to a folder, or **New subfolder** inside it. Right-click a folder to rename, move or delete it. Drag notes and folders onto a folder in the sidebar, or onto its tile above the notes when the sidebar is closed. Drop them on **Notes** to take them out.
 Without a mouse: **Move to folder** on a note, or **Move folder** in an open folder.
 - Notes in folders leave the default view, which is for what isn't put away yet. Picking a label, searching or turning on **Show notes in folders** still finds them.
-- Deleting a folder deletes no notes: what's inside moves up one level.
+- Deleting a folder deletes its subfolders too and moves their notes to the trash. Archived notes stay archived.
 
 ## Arranging notes
 Drag a note to move it. On a touch screen, press and hold it first. With the keyboard, focus a note and press Shift with an arrow key.
