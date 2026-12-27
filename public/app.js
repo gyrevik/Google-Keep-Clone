@@ -523,7 +523,7 @@ async function takeOver(user) {
     if (await store.hasUnsynced() && !confirm(`This browser still has notes of ${old.email} with changes that aren't synced.\n\nRemove them and continue as ${user.email}? To keep them, cancel and sign in as ${old.email}.`)) return false;
     await store.clear();
     localStorage.removeItem('focus-notes-settings');
-    localStorage.removeItem(LAST_LINK);
+    localStorage.removeItem(LAST_NOTE);
   } else {
     const { notes: mine } = await store.load();
     if (mine.length && !confirm(`Add the notes in this browser (${mine.length}) to ${user.email}?\n\nCancel signs you out and leaves them as they are.`)) return false;
@@ -579,7 +579,7 @@ async function end(name, body) {
     sync.stop();
     await locked(async () => { await call(name, body); await store.clear(); });
     localStorage.removeItem('focus-notes-settings');
-    localStorage.removeItem(LAST_LINK);
+    localStorage.removeItem(LAST_NOTE);
     localStorage.removeItem('notelamp-open');
     leave(true);
   } catch (e) {
@@ -645,17 +645,14 @@ function chips(n) {
   const f = n.folder !== s.folder || s.view !== 'folder' ? getFolder(n.folder) : null;
   return mine.length || f ? h('div', { class: 'chips' }, f && h('span', { class: 'chip in' }, icon('folder'), f.name), mine.map(l => h('span', { class: 'chip' }, l.name))) : '';
 }
-// The note whose link was opened last is marked, on this device only.
-const LAST_LINK = 'notelamp-last-link';
-function linkOpened(e) {
-  const el = e.target.closest('.note a[href]')?.closest('.note');
-  if (!el || e.button > 1) return; // left or middle button
-  localStorage.setItem(LAST_LINK, el.dataset.id);
-  main.querySelector('.note.last')?.classList.remove('last');
-  el.classList.add('last');
+// The note clicked last is marked, on this device only.
+const LAST_NOTE = 'notelamp-last-link'; // named after the first version, which marked only opened links
+function markLast(id) {
+  localStorage.setItem(LAST_NOTE, id);
+  for (const el of main.querySelectorAll('.note')) el.classList.toggle('last', el.dataset.id === id);
 }
-main.addEventListener('click', linkOpened);
-main.addEventListener('auxclick', linkOpened);
+main.addEventListener('click', e => { const el = e.target.closest('.note'); if (el) markLast(el.dataset.id); });
+main.addEventListener('auxclick', e => { const a = e.target.closest('.note a[href]'); if (a && e.button === 1) markLast(a.closest('.note').dataset.id); });
 const linked = text => L.splitLinks(text).map(p => (p.url ? h('a', { href: p.url, target: '_blank', rel: 'noopener noreferrer' }, p.url) : p));
 function card(n) {
   const open = () => { const cur = getNote(n.id); if (cur) openEditor(cur); };
@@ -670,10 +667,10 @@ function card(n) {
       items.length > 10 && h('div', { class: 'dim' }, `+ ${items.length - 10} more`),
     ];
   return h('article', {
-    class: `note${n.hidden ? ' ghost' : ''}${localStorage.getItem(LAST_LINK) === n.id ? ' last' : ''}`, 'data-color': n.color, 'data-k': `note${n.id}`, 'data-id': n.id, tabindex: '0',
+    class: `note${n.hidden ? ' ghost' : ''}${localStorage.getItem(LAST_NOTE) === n.id ? ' last' : ''}`, 'data-color': n.color, 'data-k': `note${n.id}`, 'data-id': n.id, tabindex: '0',
     'aria-label': n.title || n.text.slice(0, 60) || 'Note',
     onclick: e => { if (!e.target.closest('button, input, a') && !String(getSelection())) open(); },
-    onkeydown: e => { if (e.key === 'Enter' && e.target === e.currentTarget) { e.preventDefault(); open(); } },
+    onkeydown: e => { if (e.key === 'Enter' && e.target === e.currentTarget) { e.preventDefault(); markLast(n.id); open(); } },
   }, n.title && h('h3', {}, n.title), body, chips(n), h('div', { class: 'acts' }, actions(n)));
 }
 const drag = makeDraggable(main, side, {

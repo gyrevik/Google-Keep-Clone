@@ -87,7 +87,7 @@ h2 { font-size: 12px; color: var(--dim); margin: 16px 2px 8px; }
 .dragging, .dragging * { cursor: grabbing !important; }
 .note.ghost { opacity: .5; border-style: dashed; }
 .note.ghost:is(:hover, :focus-within) { opacity: .9; }
-.note.last { border-color: var(--accent); box-shadow: inset 6px 0 0 var(--accent); padding-left: 20px; } /* its link was opened last */
+.note.last { border-color: var(--accent); box-shadow: inset 6px 0 0 var(--accent); } /* clicked last */
 .note h3 { margin: 0 0 6px; font-size: 16px; font-weight: 600; }
 .body { white-space: pre-wrap; max-height: 300px; overflow: hidden; }
 .note a { color: light-dark(#2643b8, #b3c1ff); }
