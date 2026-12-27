@@ -482,6 +482,17 @@ function openAccount() {
   if (!syncDlg.open) syncDlg.showModal();
 }
 
+/* ---------- sharing from other apps ---------- */
+async function saveShared() {
+  const shared = L.readShare(location.search);
+  if (!shared) return;
+  history.replaceState(null, '', '/'); // so reloading doesn't save it twice
+  const note = L.makeNote({ ...shared, labels: [await addLabel('Links')] });
+  if (!await commit({ notes: [note] })) return;
+  if (await store.owner()) toast('Saved to Links', 'Open', () => { const n = getNote(note.id); if (n) openEditor(n); });
+  else toast('Saved to Links, in this browser only', 'Sign in', openAccount);
+}
+
 /* ---------- import / export ---------- */
 function exportBackup() {
   const url = URL.createObjectURL(new Blob([JSON.stringify({ app: 'focus-notes', version: 1, labels, notes }, null, 1)], { type: 'application/json' }));
@@ -633,6 +644,6 @@ main.addEventListener('click', e => {
 }, true);
 search.addEventListener('input', () => { if (!search.value.trim()) everywhere = false; renderMain(); });
 channel.onmessage = e => (e.data === 'leave' ? leave() : reload().catch(console.error));
-reload().then(startAccount).catch(e => { console.error(e); toast(`Couldn't open your notes: ${e?.message ?? e}`); });
+reload().then(saveShared).then(startAccount).catch(e => { console.error(e); toast(`Couldn't open your notes: ${e?.message ?? e}`); });
 navigator.storage?.persist?.();
 navigator.serviceWorker?.register('sw.js').catch(console.warn);

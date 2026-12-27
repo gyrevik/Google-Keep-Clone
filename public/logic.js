@@ -96,6 +96,16 @@ export function makeNote(raw = {}) {
   };
 }
 
+/** What another app shared, from the page's address (see share_target in app.webmanifest). Null if nothing was. */
+export function readShare(query) {
+  const q = new URLSearchParams(query);
+  let [title, text, url] = ['title', 'text', 'url'].map(k => (q.get(`share-${k}`) ?? '').trim());
+  if (url && !text.includes(url)) text = text ? `${text}\n${url}` : url; // many apps put the address in the text
+  if (!text) [title, text] = ['', title];
+  if (title === text) title = '';
+  return text ? { title, text } : null;
+}
+
 /** Splits text into plain strings and { url } parts. Only http(s) addresses become links. */
 export function splitLinks(text) {
   const out = [];

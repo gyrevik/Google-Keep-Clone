@@ -40,6 +40,11 @@ To try accounts locally with a throwaway database and a pretend Google: `npm ins
 Export only Keep at https://takeout.google.com, unzip it, click **Import** and select all the `.json` files.
 Text, checklists, labels, colors, pins, archive and trash come across; images and other attachments don't.
 
+## Sharing from a phone
+Shared links become new notes labeled "Links".
+- **Android:** open the site in Chrome, choose **Install app**, then pick Focus Notes in any app's share menu.
+- **iPhone:** web apps can't join the share menu, but a Shortcut can. Make one that accepts URLs from the share sheet, runs **URL Encode** on the input, then **Open URLs** with `https://<your site>/?share-url=` followed by the encoded text. It saves in Safari, so sign in there.
+
 ## Chrome extension
 `extension/` adds a toolbar button that saves the current page's title and address as a new note, labeled "Links" by default.
 1. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose the `extension` folder.

@@ -81,3 +81,15 @@ test('web addresses become links, the text around them does not', () => {
   assert.deepEqual(L.splitLinks('javascript:alert(1) https:// a.com'), ['javascript:alert(1) https:// a.com']);
   assert.deepEqual(L.splitLinks(''), []);
 });
+
+test('shared links: address in any field, no duplicates, nothing shared', () => {
+  const read = o => L.readShare('?' + new URLSearchParams(o));
+  const u = 'https://a.com/x?b=1&c=2#d';
+  assert.deepEqual(read({ 'share-title': 'A', 'share-url': u }), { title: 'A', text: u });
+  assert.deepEqual(read({ 'share-title': 'A', 'share-text': `Look: ${u}`, 'share-url': u }), { title: 'A', text: `Look: ${u}` });
+  assert.deepEqual(read({ 'share-text': 'Look', 'share-url': u }), { title: '', text: `Look\n${u}` });
+  assert.deepEqual(read({ 'share-title': u, 'share-text': u }), { title: '', text: u });
+  assert.deepEqual(read({ 'share-title': 'Only a title' }), { title: '', text: 'Only a title' });
+  assert.equal(read({ 'share-title': ' ', 'share-text': '' }), null);
+  assert.equal(read({ signin: 'failed' }), null);
+});
