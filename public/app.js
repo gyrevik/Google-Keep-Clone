@@ -60,6 +60,15 @@ function toast(msg, action, fn) {
   toastTimer = setTimeout(() => { toastEl.hidden = true; }, 7000);
 }
 
+/* ---------- welcome page ---------- */
+/** Switches from the welcome page to the app, now and for later visits. */
+function enter() {
+  document.documentElement.classList.add('app');
+  document.title = 'Notelamp';
+  localStorage.setItem('notelamp-open', '1');
+}
+for (const b of document.querySelectorAll('[data-try]')) b.onclick = () => { enter(); scrollTo(0, 0); render(); document.querySelector('[data-k=new]').focus(); };
+
 /* ---------- state ---------- */
 const getNote = id => notes.find(n => n.id === id);
 const sorted = () => [...labels].sort((a, b) => a.name.localeCompare(b.name));
@@ -76,6 +85,7 @@ async function commit(change) {
   labels = upsert(labels, change.labels).filter(l => !change.delLabels?.includes(l.id));
   s.selected = s.selected.filter(id => id === L.UNLABELED || labels.some(l => l.id === id));
   s = L.defaultView(s, labels);
+  enter();
   render();
   try {
     await store.write(change);
@@ -106,6 +116,7 @@ async function reload() {
   let raw = null;
   try { raw = JSON.parse(localStorage.getItem('focus-notes-settings')); } catch { /* use defaults */ }
   s = L.cleanSettings(raw, labels);
+  if (notes.length || await store.owner()) enter();
   render();
 }
 async function addLabel(name) {
@@ -424,7 +435,7 @@ async function startAccount() {
   const failed = new URLSearchParams(location.search).get('signin');
   if (failed) {
     history.replaceState(null, '', '/');
-    toast({ cancelled: 'Sign-in was cancelled', full: 'This site is full and takes no new accounts right now' }[failed] ?? "Sign-in didn't work. Please try again");
+    if (failed !== 'ok') toast({ cancelled: 'Sign-in was cancelled', full: 'This site is full and takes no new accounts right now' }[failed] ?? "Sign-in didn't work. Please try again");
   }
   try {
     const user = await call('me');
@@ -437,7 +448,7 @@ async function startAccount() {
     channel.postMessage('changed');
   } catch (e) {
     if (e.status === 401) return setStatus(me ? 'signin' : 'off', me ? 'Sign in again to sync' : 'Not signed in');
-    if (e.status === 404) { canSignIn = false; return setStatus('off', 'Off'); }
+    if (e.status === 404) { canSignIn = false; for (const a of document.querySelectorAll('#welcome [href="/api/login"]')) a.hidden = true; return setStatus('off', 'Off'); }
     if (e.status) console.error(e);
     if (!me) return setStatus('off', e.status ? e.message : 'Offline');
   }
@@ -458,6 +469,7 @@ async function end(name, body) {
     sync.stop();
     await locked(async () => { await call(name, body); await store.clear(); });
     localStorage.removeItem('focus-notes-settings');
+    localStorage.removeItem('notelamp-open');
     leave(true);
   } catch (e) {
     toast(`That didn't work: ${e.status ? e.message : "you're offline"}`);

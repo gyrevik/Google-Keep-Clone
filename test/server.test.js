@@ -7,7 +7,7 @@ const ann = await s.signIn('ann@x.test');
 const call = ann.sync;
 
 test('signing in: cookie is protected, wrong state, nonce, audience or expiry is refused', async () => {
-  assert.equal(ann.to, '/');
+  assert.equal(ann.to, '/?signin=ok');
   assert.match(ann.headers.getSetCookie().find(c => c.startsWith('__Host-session')), /HttpOnly; Secure; SameSite=Lax/);
   assert.equal(ann.query.get('redirect_uri'), 'https://x.test/api/callback');
   assert.equal(ann.me.email, 'ann@x.test');

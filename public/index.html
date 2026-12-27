@@ -3,14 +3,73 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Notelamp</title>
+<title>Notelamp: see only the notes you need</title>
+<meta name="description" content="Notelamp is a notes app built around labels. Turn a label on and its notes appear. Turn it off and they’re out of your way.">
+<link rel="canonical" href="https://notelamp.app/">
+<meta property="og:title" content="Notelamp: see only the notes you need">
+<meta property="og:description" content="Notelamp is a notes app built around labels. Turn a label on and its notes appear. Turn it off and they’re out of your way.">
+<meta property="og:url" content="https://notelamp.app/">
+<meta property="og:image" content="https://notelamp.app/icon-512.png">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="icon.svg">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="manifest" href="app.webmanifest">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="welcome.css">
+<script src="start.js"></script>
 </head>
 <body>
+<div id="welcome" role="main">
+  <div class="in top"><span class="brand"><img src="icon.svg" alt="" width="30" height="30">Notelamp</span><a href="/api/login">Sign in</a></div>
+  <div class="in">
+    <h1>See only the notes you need</h1>
+    <div class="intro">
+    <p class="lede">Notelamp is a notes app built around labels. Turn a label on and its notes appear. Turn it off and they’re out of your way.</p>
+    <div><div class="go"><a href="/api/login">Sign in with Google</a><button type="button" data-try>Try it without an account</button></div>
+    <p class="small">Free, with no ads. Without an account, your notes stay in this browser.</p>
+    </div></div>
+  </div>
+  <div id="demo">
+    <div class="in">
+      <fieldset>
+        <legend>Turn some labels on</legend>
+        <label><input type="checkbox" id="d-home" checked>Home</label>
+        <label><input type="checkbox" id="d-work">Work</label>
+        <label><input type="checkbox" id="d-trip">Trip</label>
+        <label><input type="checkbox" id="d-ideas">Ideas</label>
+      </fieldset>
+      <ul>
+        <li class="home y"><div><b>Groceries</b>Oat milk, eggs, lemons, coffee filters<small>Home</small></div></li>
+        <li class="work b"><div><b>Monday stand-up</b>Ask Priya about the invoice export<small>Work</small></div></li>
+        <li class="trip g"><div><b>Lisbon</b>Flight 9:40, terminal 2. Tram 28 before the crowds.<small>Trip</small></div></li>
+        <li class="ideas p"><div>A lamp that dims when you put your phone down<small>Ideas</small></div></li>
+        <li class="work w"><div><b>Q1 review</b>Three wins, one thing that slipped, what I need next<small>Work</small></div></li>
+        <li class="home trip o"><div><b>Before we leave</b>Water the plants, fridge off, spare key to Sam<small>Home, Trip</small></div></li>
+        <li class="ideas work y"><div><b>Talk idea</b>What our support inbox taught us about defaults<small>Ideas, Work</small></div></li>
+        <li class="home w"><div><b>Boiler</b>Serviced in May. Book the next one in April.<small>Home</small></div></li>
+        <li class="trip b"><div><b>Packing</b>Adapter, rain jacket, the good headphones<small>Trip</small></div></li>
+        <li class="work g"><div><b>Release checklist</b>Tag it, write the notes, tell support first<small>Work</small></div></li>
+        <li class="trip y"><div><b>Dinner Thursday</b>Table for four at eight, outside if it’s warm<small>Trip</small></div></li>
+        <li class="ideas w"><div><b>Blog post</b>Why I stopped sorting my notes into folders<small>Ideas</small></div></li>
+      </ul>
+    </div>
+  </div>
+  <div class="in">
+    <dl>
+      <div><dt>Labels stay on until you turn them off</dt><dd>Turn on two or three and keep working with just that set. You choose whether a note needs all of the labels or any one of them.</dd></div>
+      <div><dt>Hide a note without deleting it</dt><dd>Some notes should be kept but not looked at. Hide them, and bring them all back with one switch.</dd></div>
+      <div><dt>Send links from your phone</dt><dd>On Android, open this site in Chrome and choose Install app. Notelamp then appears in the share menu, and what you share is saved under Links.</dd></div>
+      <div><dt>Bring your notes from Google Keep</dt><dd>Import a Google Takeout export. Text, checklists, labels, colors and pins come across. Images don’t.</dd></div>
+      <div><dt>Works without a connection</dt><dd>Your notes are on every device you sign in on. Changes you make offline sync when you’re back.</dd></div>
+      <div><dt>Plain about privacy</dt><dd>No ads and no tracking. Notes are encrypted on the way to the server and on its disks, but not end to end. You can delete your account and its notes whenever you like.</dd></div>
+    </dl>
+    <div class="again">
+      <h2>Start with one note</h2>
+      <div class="go"><a href="/api/login">Sign in with Google</a><button type="button" data-try>Try it without an account</button></div>
+    </div>
+    <div class="foot"><a href="/privacy.html">Privacy</a></div>
+  </div>
+</div>
 <header>
   <button class="icon" id="menuBtn" aria-label="Toggle sidebar"></button>
   <h1>Notelamp</h1>

@@ -1,0 +1,58 @@
+/* The page new visitors see. <html class="app"> means the notes app is showing instead. */
+html.app #welcome, html:not(.app) :is(body > header, #layout) { display: none; }
+html:not(.app) body { display: block; height: auto; }
+
+#welcome { font-size: 17px; line-height: 1.55; }
+#welcome .in { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+#welcome .top { display: flex; justify-content: space-between; align-items: center; padding-block: 14px; }
+#welcome .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; }
+#welcome a { color: var(--accent); }
+#welcome :is(.top a, .foot a) { display: inline-block; padding: 10px 0; }
+
+#welcome h1 { display: block; font-size: clamp(2.5rem, 7.2vw, 4.9rem); line-height: 1.02; letter-spacing: -.035em; font-weight: 750; white-space: normal; text-wrap: balance; max-width: 13ch; margin: clamp(28px, 6vw, 68px) 0 24px; }
+#welcome .lede { font-size: 1.18rem; max-width: 34em; margin: 0 0 26px; }
+#welcome .go { display: flex; flex-wrap: wrap; gap: 12px; }
+#welcome .go > * { white-space: nowrap; font-weight: 600; border-radius: 10px; padding: 12px 20px; text-decoration: none; border: 1px solid transparent; }
+#welcome .go a { background: #3b5bdb; color: #fff; }
+#welcome .go a:hover { background: #2f4bc0; }
+#welcome .go button { border-color: light-dark(#80868b, #85898f); }
+#welcome .small { color: var(--dim); font-size: .92rem; margin: 14px 0 0; }
+
+/* The demo: a dark room where switched-on labels light their notes. Works without scripts. */
+#demo { background: #141a36; color: #eef0fb; margin: clamp(36px, 5vw, 60px) 0 0; padding: 30px 0 38px; }
+#demo fieldset { border: 0; margin: 0 0 24px; padding: 0; display: flex; flex-wrap: wrap; gap: 10px; }
+#demo legend { padding: 0; margin-bottom: 12px; font-weight: 600; }
+#demo label { position: relative; border: 1px solid #7f8bc4; border-radius: 99px; padding: 9px 18px; cursor: pointer; user-select: none; }
+#demo label:hover { background: #ffffff14; }
+#demo label:has(:checked) { background: #fff3b5; border-color: #fff3b5; color: #202124; font-weight: 600; }
+#demo label:has(:focus-visible) { outline: 2px solid #fff; outline-offset: 3px; }
+#demo input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+#demo ul { list-style: none; margin: 0; padding: 0; columns: 4 210px; column-gap: 14px; }
+#demo li { break-inside: avoid; margin: 0 0 14px; border-radius: 10px; padding: 13px 15px; border: 1px solid #2a3360; color: #202124; font-size: .95rem; line-height: 1.45; transition: background-color .25s, border-color .25s; }
+#demo li div { visibility: hidden; }
+#demo li b { display: block; }
+#demo li small { display: block; margin-top: 8px; }
+#demo:has(#d-home:checked) .home, #demo:has(#d-work:checked) .work, #demo:has(#d-trip:checked) .trip, #demo:has(#d-ideas:checked) .ideas {
+  background: var(--n); border-color: var(--n);
+}
+#demo:has(#d-home:checked) .home div, #demo:has(#d-work:checked) .work div, #demo:has(#d-trip:checked) .trip div, #demo:has(#d-ideas:checked) .ideas div { visibility: visible; }
+#demo .y { --n: #fff3b5; } #demo .g { --n: #dcf2cc; } #demo .b { --n: #d5e7ee; } #demo .p { --n: #f8dfe5; } #demo .o { --n: #f9d2b0; } #demo .w { --n: #fff; }
+
+#welcome dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(400px, 100%), 1fr)); gap: 36px 64px; margin: 0; padding-block: clamp(48px, 7vw, 84px); }
+#welcome dt { font-size: 1.22rem; font-weight: 700; line-height: 1.3; margin-bottom: 6px; }
+#welcome dd { margin: 0; max-width: 32em; }
+#welcome .again { border-top: 1px solid var(--line); padding-block: 40px 28px; }
+#welcome h2 { font-size: 1.6rem; line-height: 1.2; letter-spacing: -.02em; color: var(--fg); margin: 0 0 18px; }
+#welcome .foot { display: block; padding-bottom: 28px; }
+@media (min-width: 1000px) {
+  #welcome h1 { max-width: none; }
+  #welcome .intro { display: flex; justify-content: space-between; align-items: start; gap: 48px; }
+  #welcome .lede { margin: 0; }
+  #welcome .intro > div { flex: none; width: 448px; }
+}
+@media (max-width: 700px) {
+  #demo li:nth-child(n+9) { display: none; }
+  #demo ul { columns: 2 130px; column-gap: 10px; }
+  #demo li { margin-bottom: 10px; padding: 11px 12px; }
+}
+@media (prefers-reduced-motion: reduce) { #demo li { transition: none; } }

@@ -1,6 +1,6 @@
 // Network first, so updates show up at once; cached copy when offline or the connection is slow.
-const CACHE = 'focus-notes-v7';
-const FILES = ['/', 'style.css', 'app.js', 'logic.js', 'merge.js', 'store.js', 'sync.js', 'icon.svg', 'icon-192.png', 'app.webmanifest'];
+const CACHE = 'focus-notes-v8';
+const FILES = ['/', 'style.css', 'welcome.css', 'start.js', 'app.js', 'logic.js', 'merge.js', 'store.js', 'sync.js', 'icon.svg', 'icon-192.png', 'app.webmanifest'];
 const SLOW_MS = 2500;
 
 self.addEventListener('install', e => {
@@ -14,8 +14,8 @@ self.addEventListener('activate', e => e.waitUntil((async () => {
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/')) return;
-  // Something shared from another app: the page reads it from its address; the server needn't see it.
-  const request = url.pathname === '/' && url.search.includes('share-') ? '/' : e.request;
+  // The page itself reads what's in its address, such as something shared from another app; the server needn't see it.
+  const request = url.pathname === '/' && url.search ? '/' : e.request;
   const network = fetch(request).then(async r => {
     if (r.ok) await (await caches.open(CACHE)).put(request, r.clone());
     return r;
