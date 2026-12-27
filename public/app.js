@@ -75,6 +75,7 @@ async function commit(change) {
   notes = upsert(notes, change.notes).filter(n => !change.delNotes?.includes(n.id));
   labels = upsert(labels, change.labels).filter(l => !change.delLabels?.includes(l.id));
   s.selected = s.selected.filter(id => id === L.UNLABELED || labels.some(l => l.id === id));
+  s = L.defaultView(s, labels);
   render();
   try {
     await store.write(change);
@@ -92,7 +93,7 @@ function patch(id, p) {
   if (n) commit({ notes: [{ ...n, ...p, updated: Date.now() }] });
 }
 function setSettings(next) {
-  s = next;
+  s = L.defaultView(next, labels);
   everywhere = false;
   localStorage.setItem('focus-notes-settings', JSON.stringify(s));
   render();
@@ -487,7 +488,7 @@ async function saveShared() {
   const shared = L.readShare(location.search);
   if (!shared) return;
   history.replaceState(null, '', '/'); // so reloading doesn't save it twice
-  const note = L.makeNote({ ...shared, labels: [await addLabel('Links')] });
+  const note = L.makeNote({ ...shared, labels: [await addLabel(L.LINKS)] });
   if (!await commit({ notes: [note] })) return;
   if (await store.owner()) toast('Saved to Links', 'Open', () => { const n = getNote(note.id); if (n) openEditor(n); });
   else toast('Saved to Links, in this browser only', 'Sign in', openAccount);
@@ -600,9 +601,9 @@ function renderSide() {
   const seg = (m, name, title) => h('button', { 'aria-pressed': String(s.match === m), 'data-k': `m${m}`, title, onclick: () => setSettings(L.setMatch(s, m)) }, name);
 
   side.replaceChildren(
-    nav('note', 'Notes', inNotes && !s.selected.length, () => setSettings(L.clickNotes(s)), 'notes'),
+    nav('note', 'Notes', inNotes && (s.auto || !s.selected.length), () => setSettings(L.clickNotes(s)), 'notes'),
     h('div', { class: 'sec' }, 'Labels', h('span', {},
-      s.selected.length > 0 && h('button', { onclick: () => setSettings({ ...s, selected: [] }) }, 'Clear'),
+      s.selected.length > 0 && h('button', { onclick: () => setSettings({ ...s, auto: false, selected: [] }) }, 'Clear'),
       h('button', { onclick: openLabels }, 'Edit'))),
     s.selected.length > 1 ? h('div', { class: 'sec tight' }, 'Match', h('span', { class: 'seg' },
       seg('all', 'All', 'Notes with every selected label'), seg('any', 'Any', 'Notes with at least one selected label'))) : '',

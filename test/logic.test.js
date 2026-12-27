@@ -41,12 +41,27 @@ test('search stays in view, reports matches elsewhere, never reveals hidden ones
   assert.equal(r.elsewhere, 2); // work, arch
   assert.deepEqual(ids({ selected: ['u'] }, 'work', true), ['arch', 'both', 'work']);
 });
-test('new notes inherit real selected labels', () => {
-  assert.deepEqual(L.labelsForNewNote({ ...L.DEFAULTS, selected: ['w', L.UNLABELED] }), ['w']);
+test('new notes inherit the selected labels, unless unlabeled notes show too', () => {
+  assert.deepEqual(L.labelsForNewNote({ ...L.DEFAULTS, selected: ['w'] }), ['w']);
+  assert.deepEqual(L.labelsForNewNote({ ...L.DEFAULTS, selected: ['w', L.UNLABELED] }), []);
 });
 test('settings drop deleted labels and bad values', () => {
-  assert.deepEqual(L.cleanSettings({ selected: ['w', 'gone'], match: 'x', focus: 'no' }, labels), { ...L.DEFAULTS, selected: ['w'] });
-  assert.deepEqual(L.cleanSettings(null, labels), L.DEFAULTS);
+  assert.deepEqual(L.cleanSettings({ selected: ['w', 'gone'], match: 'x', focus: 'no', auto: false }, labels), { ...L.DEFAULTS, auto: false, selected: ['w'] });
+});
+test('default view: links and unlabeled notes, until labels are picked', () => {
+  const all = [...labels, { id: 'l', name: 'links ' }], U = L.UNLABELED;
+  const first = L.cleanSettings(null, labels);
+  assert.deepEqual([first.selected, first.match], [[U], 'any']);
+  assert.deepEqual(L.defaultView(first, all).selected, ['l', U]); // the label arrived later
+  const old = raw => L.cleanSettings(raw, all).selected;
+  assert.deepEqual(old({ selected: ['w'] }), ['l', U]);
+  assert.deepEqual(old({ selected: [], focus: false }), []);
+  assert.deepEqual(old({ selected: ['w'], focus: false }), ['w']);
+  const picked = L.clickLabel(L.cleanSettings(null, all), 'w');
+  assert.deepEqual(L.cleanSettings(picked, all).selected, ['l', U, 'w']);
+  assert.deepEqual(L.defaultView(L.clickNotes(picked), all).selected, ['l', U]);
+  assert.deepEqual(L.defaultView(L.clickNotes({ ...picked, view: 'archive' }), all).selected, ['l', U, 'w']);
+  assert.deepEqual(L.cleanSettings({ selected: [], auto: false }, all).selected, []); // cleared by hand
 });
 test('Takeout import maps fields, reuses labels, and is repeatable', () => {
   const json = { title: 'Buy', isTrashed: false, isPinned: true, isArchived: false, color: 'CERULEAN',

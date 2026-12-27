@@ -6,8 +6,17 @@ export const DEFAULTS = {
   focus: true, sticky: true, conceal: true, // the three switches
   match: 'all', // 'all' | 'any'
   selected: [],
+  auto: true, // nothing picked by hand: `selected` and `match` follow defaultView()
   view: 'notes', // 'notes' | 'archive' | 'trash'
 };
+export const LINKS = 'Links'; // the label given to links shared from other apps
+
+/** Until someone picks labels, focus mode shows links and unlabeled notes. Call again when labels change. */
+export function defaultView(s, labels) {
+  if (!s.auto) return s;
+  const links = labels.filter(l => l.name.trim().toLowerCase() === LINKS.toLowerCase()).map(l => l.id);
+  return { ...s, match: 'any', selected: s.focus ? [...links, UNLABELED] : [] };
+}
 
 export function cleanSettings(raw, labels) {
   const s = { ...DEFAULTS };
@@ -16,7 +25,9 @@ export function cleanSettings(raw, labels) {
   if (['archive', 'trash'].includes(raw?.view)) s.view = raw.view;
   const known = new Set([UNLABELED, ...labels.map(l => l.id)]);
   s.selected = Array.isArray(raw?.selected) ? raw.selected.filter(id => known.has(id)) : [];
-  return s;
+  // Saved before there was a default view: keep it only where the default would hide notes that show now.
+  s.auto = typeof raw?.auto === 'boolean' ? raw.auto : !(raw?.focus === false && s.selected.length);
+  return defaultView(s, labels);
 }
 
 export function matchesLabels(note, s) {
@@ -56,25 +67,27 @@ export function selectNotes(notes, labels, s, query = '', everywhere = false) {
 
 export function clickLabel(s, id) {
   if (s.view !== 'notes' && s.selected.includes(id) && s.sticky) return { ...s, view: 'notes' };
-  if (!s.sticky) return { ...s, view: 'notes', selected: [id] };
+  if (!s.sticky) return { ...s, view: 'notes', auto: false, selected: [id] };
   let selected = s.selected.includes(id) ? s.selected.filter(x => x !== id) : [...s.selected, id];
   // "Unlabeled AND work" can never match, so in All mode the two replace each other.
   if (s.match === 'all' && selected.includes(id)) {
     selected = id === UNLABELED ? [id] : selected.filter(x => x !== UNLABELED);
   }
-  return { ...s, view: 'notes', selected };
+  return { ...s, view: 'notes', auto: false, selected };
 }
 
 export function setMatch(s, match) {
   const selected = match === 'all' && s.selected.length > 1 ? s.selected.filter(x => x !== UNLABELED) : s.selected;
-  return { ...s, match, selected };
+  return { ...s, match, auto: false, selected };
 }
 
+/** Back to the notes; a second click goes back to the default view. */
 export function clickNotes(s) {
-  return { ...s, view: 'notes', selected: s.view === 'notes' || !s.sticky ? [] : s.selected };
+  return { ...s, view: 'notes', auto: s.auto || s.view === 'notes' || !s.sticky };
 }
 
-export const labelsForNewNote = s => (s.view === 'notes' ? s.selected.filter(id => id !== UNLABELED) : []);
+/** With Unlabeled selected, a new note shows without any label, so it gets none. */
+export const labelsForNewNote = s => (s.view === 'notes' && !s.selected.includes(UNLABELED) ? s.selected : []);
 
 const str = v => (typeof v === 'string' ? v : '');
 const time = (v, fallback) => (Number.isFinite(v) && v > 0 ? v : fallback);

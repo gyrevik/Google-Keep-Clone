@@ -5,7 +5,7 @@ A Keep-style notes app that shows only the notes whose labels you select.
 **Run:** double-click `start.cmd` (needs Node), or `npm start` and open http://localhost:4747. **Test:** `npm test`.
 
 ## The three switches
-- **Focus mode**: on, no label selected means no notes. Off, all notes show, like Keep.
+- **Focus mode**: on, only notes with the selected labels show. It starts with "Links" and Unlabeled; click **Notes** to get back to that. Off, all notes show, like Keep.
 - **Sticky labels**: on, label clicks add up; choose All or Any matching. Off, one label at a time.
 - **Conceal hidden notes**: on, notes marked Hide disappear. Off, they show dimmed. This is not security.
 
