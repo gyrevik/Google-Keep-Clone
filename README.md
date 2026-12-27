@@ -45,6 +45,13 @@ Shared links become new notes labeled "Links".
 - **Android:** open the site in Chrome, choose **Install app**, then pick Focus Notes in any app's share menu.
 - **iPhone:** web apps can't join the share menu, but a Shortcut can. Make one that accepts URLs from the share sheet, runs **URL Encode** on the input, then **Open URLs** with `https://<your site>/?share-url=` followed by the encoded text. It saves in Safari, so sign in there.
 
+## Android app
+`android/` is a small app that shows the site full screen in the phone's browser and adds it to the share menu. Changes to the site need no new version of the app.
+- **Build:** with Java 21 (`JAVA_HOME`) and the Android SDK (`ANDROID_HOME`), run `gradlew assembleRelease` in `android/`.
+- **Signing:** the key and its password are read from `focus-notes-signing` in your home folder. Never commit them. Updates must be signed with the same key.
+- **Link to the site:** `public/.well-known/assetlinks.json` lists the key's fingerprint. Without a match, Android shows an address bar. An app from Google Play has a second fingerprint, which must be added there.
+- For another site, change `site` and `asset_statements` in `android/app/src/main/res/values/values.xml`.
+
 ## Chrome extension
 `extension/` adds a toolbar button that saves the current page's title and address as a new note, labeled "Links" by default.
 1. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose the `extension` folder.

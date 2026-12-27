@@ -1,0 +1,29 @@
+plugins { id 'com.android.application' }
+
+// The signing key lives outside the repository. Without it, release builds come out unsigned.
+def keyFile = new File(System.getProperty('user.home'), 'focus-notes-signing/key.properties')
+def key = new Properties()
+if (keyFile.exists()) keyFile.withInputStream { key.load(it) }
+
+android {
+    namespace = 'com.keepjacked.app'
+    compileSdk = 36
+    defaultConfig {
+        applicationId = 'com.keepjacked.app'
+        minSdk = 26
+        targetSdk = 36
+        versionCode = 1
+        versionName = '1.0'
+    }
+    signingConfigs {
+        if (keyFile.exists()) release {
+            storeFile = new File(keyFile.parentFile, 'focus-notes.jks')
+            storePassword = key['password']
+            keyAlias = 'focus-notes'
+            keyPassword = key['password']
+        }
+    }
+    buildTypes { release { signingConfig = signingConfigs.findByName('release') } }
+}
+
+dependencies { implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0' }

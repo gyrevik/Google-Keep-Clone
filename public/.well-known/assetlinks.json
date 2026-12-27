@@ -1,0 +1,4 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": { "namespace": "android_app", "package_name": "com.keepjacked.app", "sha256_cert_fingerprints": ["5D:7D:E9:97:CD:89:30:0B:48:58:18:A6:CB:FD:4A:32:49:8E:20:9F:A4:D6:D6:6F:EE:AE:1F:05:96:E8:35:1E"] }
+}]
