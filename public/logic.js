@@ -100,6 +100,8 @@ export function selectNotes(notes, labels, s, query = '', everywhere = false) {
 }
 
 export function clickLabel(s, id) {
+  // The first label picked by hand replaces the default view rather than adding to it.
+  if (s.auto) return { ...s, view: 'notes', auto: false, match: 'all', selected: [id] };
   if (s.view !== 'notes' && s.selected.includes(id) && s.sticky) return { ...s, view: 'notes' };
   if (!s.sticky) return { ...s, view: 'notes', auto: false, selected: [id] };
   let selected = s.selected.includes(id) ? s.selected.filter(x => x !== id) : [...s.selected, id];
@@ -107,7 +109,7 @@ export function clickLabel(s, id) {
   if (s.match === 'all' && selected.includes(id)) {
     selected = id === UNLABELED ? [id] : selected.filter(x => x !== UNLABELED);
   }
-  return { ...s, view: 'notes', auto: false, selected };
+  return { ...s, view: 'notes', auto: !selected.length, selected }; // none left: back to the default view
 }
 
 export function setMatch(s, match) {

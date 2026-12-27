@@ -9,7 +9,7 @@ New visitors see a welcome page (`#welcome` in `public/index.html`, styled by `w
 The user guide is `public/help.html`. Update it when something it describes changes.
 
 ## The three switches
-- **Focus mode**: on, only notes with the selected labels show. It starts with "Links" and Unlabeled; click **Notes** to get back to that. Off, all notes show, like Keep.
+- **Focus mode**: on, only notes with the selected labels show. It starts with "Links" and Unlabeled; the first label you pick replaces them; click **Notes** to get back to that. Off, all notes show, like Keep.
 - **Select several labels** (`sticky` in the code): on, label clicks add up; choose All or Any matching. Off, one label at a time.
 - **Conceal hidden notes**: on, notes marked Hide disappear. Off, they show dimmed. This is not security.
 

@@ -58,9 +58,13 @@ test('default view: links and unlabeled notes, until labels are picked', () => {
   assert.deepEqual(old({ selected: [], focus: false }), []);
   assert.deepEqual(old({ selected: ['w'], focus: false }), ['w']);
   const picked = L.clickLabel(L.cleanSettings(null, all), 'w');
-  assert.deepEqual(L.cleanSettings(picked, all).selected, ['l', U, 'w']);
+  assert.deepEqual([picked.selected, picked.match], [['w'], 'all']); // starts fresh
+  assert.deepEqual(L.cleanSettings(picked, all).selected, ['w']);
+  assert.deepEqual(L.clickLabel(picked, 'u').selected, ['w', 'u']);
+  assert.deepEqual(L.clickLabel(L.cleanSettings(null, all), 'l').selected, ['l']); // also one of the default ones
+  assert.deepEqual(L.defaultView(L.clickLabel(picked, 'w'), all).selected, ['l', U]); // the last one off again
   assert.deepEqual(L.defaultView(L.clickNotes(picked), all).selected, ['l', U]);
-  assert.deepEqual(L.defaultView(L.clickNotes({ ...picked, view: 'archive' }), all).selected, ['l', U, 'w']);
+  assert.deepEqual(L.defaultView(L.clickNotes({ ...picked, view: 'archive' }), all).selected, ['w']);
   assert.deepEqual(L.cleanSettings({ selected: [], auto: false }, all).selected, []); // cleared by hand
 });
 test('Takeout import maps fields, reuses labels, and is repeatable', () => {
