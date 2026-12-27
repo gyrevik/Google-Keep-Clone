@@ -1,5 +1,5 @@
 // Talks to the Focus Notes sync endpoint. No chrome.* calls here, so it can be tested in Node.
-export const SITE = 'https://focus-notes-nu.vercel.app'; // also listed in manifest.json, host_permissions
+export const SITE = 'https://keepjacked.com'; // also listed in manifest.json, host_permissions
 export const NO_STATE = { epoch: null, cursor: 0, labels: {} };
 
 /** Chrome adds the site's own sign-in cookie, so whoever is signed in there is signed in here. */
