@@ -104,6 +104,17 @@ h2 { font-size: 12px; color: var(--dim); margin: 16px 2px 8px; }
   .note .acts { opacity: 0; }
   .note:is(:hover, :focus-within) .acts { opacity: 1; }
 }
+.even .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 200px; row-gap: 12px; }
+.even .note { display: flex; flex-direction: column; height: 200px; grid-row-end: auto !important; overflow: hidden; container-type: inline-size; }
+.even .note > * { flex: none; }
+.even .note > :is(.body, .items) { flex: 0 1 auto; min-height: 0; overflow: hidden; }
+.even .cut { mask-image: linear-gradient(#000 calc(100% - 28px), #0000); }
+.even .note h3 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.even .chips { flex-wrap: nowrap; overflow: hidden; }
+.even .chip { flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.even .note .acts { margin-top: auto; padding-top: 5px; }
+@container (max-width: 235px) { .even .note .acts { display: none; } } /* no room: open the note for them */
+@media (max-width: 700px) { .even .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .empty { text-align: center; color: var(--dim); margin: 12vh auto; max-width: 400px; }
 .empty b { display: block; color: var(--fg); font-size: 18px; margin-bottom: 6px; }
 

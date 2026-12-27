@@ -4,6 +4,7 @@ export const UNLABELED = '__unlabeled__';
 export const COLORS = ['default', 'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'cerulean', 'purple', 'pink', 'brown', 'gray'];
 export const DEFAULTS = {
   focus: true, sticky: true, conceal: true, // the three switches. Shown reversed: `focus` as "Show notes in folders", `conceal` as "Show hidden notes"
+  even: false, // the fourth switch, "Same-size notes"
   match: 'all', // 'all' | 'any'
   selected: [],
   auto: true, // no label picked: the default view
@@ -18,7 +19,7 @@ export const defaultView = s => (s.auto || !s.selected.length ? { ...s, auto: tr
 
 export function cleanSettings(raw, labels, folders = []) {
   const s = { ...DEFAULTS };
-  for (const k of ['focus', 'sticky', 'conceal']) if (typeof raw?.[k] === 'boolean') s[k] = raw[k];
+  for (const k of ['focus', 'sticky', 'conceal', 'even']) if (typeof raw?.[k] === 'boolean') s[k] = raw[k];
   if (raw?.match === 'any') s.match = 'any';
   if (['archive', 'trash'].includes(raw?.view)) s.view = raw.view;
   const real = id => folders.some(f => f.id === id);

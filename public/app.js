@@ -660,12 +660,12 @@ function card(n) {
   const items = n.items.map((it, i) => ({ ...it, i })).sort((a, b) => a.done - b.done);
   const body = n.type === 'text'
     ? h('div', { class: 'body' }, n.text ? linked(n.text) : (n.title ? '' : h('span', { class: 'dim' }, 'Empty note')))
-    : [
+    : h('div', { class: 'items' },
       ...items.slice(0, 10).map(it => h('div', { class: 'item' },
         h('input', { type: 'checkbox', checked: it.done, disabled: !!n.trashed, 'aria-label': it.text || 'Item', 'data-k': `it${n.id}:${it.i}`, onchange: tick(it.i) }),
         h('span', { class: it.done ? 'done' : '' }, linked(it.text)))),
       items.length > 10 && h('div', { class: 'dim' }, `+ ${items.length - 10} more`),
-    ];
+    );
   return h('article', {
     class: `note${n.hidden ? ' ghost' : ''}${localStorage.getItem(LAST_NOTE) === n.id ? ' last' : ''}`, 'data-color': n.color, 'data-k': `note${n.id}`, 'data-id': n.id, tabindex: '0',
     'aria-label': n.title || n.text.slice(0, 60) || 'Note',
@@ -693,6 +693,11 @@ const drag = makeDraggable(main, side, {
 });
 // Masonry: 1px grid rows, each card spanning its own height.
 function layoutGrid(cards = [...main.querySelectorAll('.note')]) {
+  if (s.even) { // all the same size, see .even in style.css; text that doesn't fit fades out
+    const texts = cards.map(c => c.querySelector('.body, .items'));
+    const cut = texts.map(t => t.scrollHeight > t.clientHeight + 1);
+    return texts.forEach((t, i) => t.classList.toggle('cut', cut[i]));
+  }
   const heights = cards.map(c => c.offsetHeight);
   cards.forEach((c, i) => { c.style.gridRowEnd = `span ${heights[i] + 12}`; });
 }
@@ -762,6 +767,7 @@ function renderMain() {
     const [title, hint] = emptyState();
     out.push(h('div', { class: 'empty' }, h('b', {}, title), hint));
   }
+  document.body.classList.toggle('even', s.even);
   main.replaceChildren(...out);
   waiting = writable ? [...shown.filter(n => n.pinned), ...shown.filter(n => !n.pinned)] : shown;
   drawNotes(Math.max(BATCH, count));
@@ -807,6 +813,7 @@ function renderSide() {
     toggle('focus', 'Show notes in folders', s.focus ? 'They stay in their folders' : 'Notes lists them too', false),
     toggle('sticky', 'Select several labels', s.sticky ? 'Show notes by label combination' : 'One label at a time'),
     toggle('conceal', 'Show hidden notes', s.conceal ? 'They stay out of sight' : 'They show dimmed', false),
+    toggle('even', 'Same-size notes', !s.even ? 'Now as tall as their text' : narrow.matches ? 'In two columns' : 'In three columns'),
     h('div', { class: 'sec' }, 'More'),
     nav('archive', 'Archive', s.view === 'archive', () => setSettings({ ...s, view: 'archive' }), 'archive'),
     nav('trash', 'Trash', s.view === 'trash', () => setSettings({ ...s, view: 'trash' }), 'trash'),

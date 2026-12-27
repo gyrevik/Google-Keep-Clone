@@ -8,10 +8,11 @@ New visitors see a welcome page (`#welcome` in `public/index.html`, styled by `w
 
 The user guide is `public/help.html`. Update it when something it describes changes.
 
-## The three switches
+## The switches
 - **Show notes in folders** (`focus` in the code, reversed): off, the Notes view shows all notes except those in folders. On, it shows them too, like Keep.
 - **Select several labels** (`sticky` in the code): on, label clicks add up; choose All or Any matching. Off, one label at a time.
 - **Show hidden notes** (`conceal` in the code, reversed): off, notes marked Hide disappear. On, they show dimmed. This is not security.
+- **Same-size notes** (`even` in the code): on, all cards are equal, in three columns, or two on a phone. Off, each is as tall as its text.
 
 Trash always shows everything in it, and is never emptied automatically.
 
@@ -37,7 +38,7 @@ Notes are encrypted in transit and at rest by the host, but not end to end.
 
 - Same note edited on two devices at once: both versions are kept, one titled "(conflict copy)".
 - Edited on one device and deleted on another: the edit wins.
-- The three switches and the selected labels are per device.
+- The switches and the selected labels are per device.
 - Signing out removes the notes from that browser. They stay in the account.
 - One person's notes never go into another's account: the browser tracks whose notes it holds, and the server refuses a mismatch.
 
