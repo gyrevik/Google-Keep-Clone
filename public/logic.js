@@ -7,7 +7,9 @@ export const DEFAULTS = {
   match: 'all', // 'all' | 'any'
   selected: [],
   auto: true, // nothing picked by hand: `selected` and `match` follow defaultView()
-  view: 'notes', // 'notes' | 'archive' | 'trash'
+  view: 'notes', // 'notes' | 'folder' | 'archive' | 'trash'
+  folder: null, // the open one, in the folder view
+  closed: [], // folders whose subfolders are folded away in the sidebar
 };
 export const LINKS = 'Links'; // the label given to links shared from other apps
 
@@ -18,11 +20,14 @@ export function defaultView(s, labels) {
   return { ...s, match: 'any', selected: s.focus ? [...links, UNLABELED] : [] };
 }
 
-export function cleanSettings(raw, labels) {
+export function cleanSettings(raw, labels, folders = []) {
   const s = { ...DEFAULTS };
   for (const k of ['focus', 'sticky', 'conceal']) if (typeof raw?.[k] === 'boolean') s[k] = raw[k];
   if (raw?.match === 'any') s.match = 'any';
   if (['archive', 'trash'].includes(raw?.view)) s.view = raw.view;
+  const real = id => folders.some(f => f.id === id);
+  if (raw?.view === 'folder' && real(raw.folder)) Object.assign(s, { view: 'folder', folder: raw.folder });
+  s.closed = Array.isArray(raw?.closed) ? raw.closed.filter(real) : [];
   const known = new Set([UNLABELED, ...labels.map(l => l.id)]);
   s.selected = Array.isArray(raw?.selected) ? raw.selected.filter(id => known.has(id)) : [];
   // Saved before there was a default view: keep it only where the default would hide notes that show now.
@@ -43,6 +48,10 @@ export function matchesSearch(note, labels, query) {
   return [note.title, note.text, ...note.items.map(i => i.text), ...names].join('\n').toLowerCase().includes(q);
 }
 
+const filed = note => !!note.folder;
+/** The default view is for what hasn't been put away yet. Labels picked by hand find notes in folders too. */
+export const isInbox = s => s.auto && s.focus;
+
 const concealed = (note, s) => s.conceal && note.hidden;
 
 export function inView(note, s) {
@@ -50,7 +59,9 @@ export function inView(note, s) {
   if (s.view === 'trash') return !!note.trashed;
   if (note.trashed || concealed(note, s)) return false;
   if (s.view === 'archive') return note.archived;
-  return !note.archived && matchesLabels(note, s);
+  if (note.archived) return false;
+  if (s.view === 'folder') return note.folder === s.folder;
+  return !(filed(note) && isInbox(s)) && matchesLabels(note, s);
 }
 
 // Highest first. `pos` is only there once a note has been moved; it's on the same scale as `created`, so new notes go on top.
@@ -130,8 +141,45 @@ export function makeNote(raw = {}) {
     created: time(raw.created, now),
     updated: time(raw.updated, now),
     ...(Number.isFinite(raw.pos) && { pos: raw.pos }),
+    ...(str(raw.folder) && { folder: raw.folder }),
   };
 }
+
+/**
+ * Folders in the order they are listed, each with its depth and the ids from the top down to itself (path).
+ * A folder whose parent is gone moves to the top. So does one of a ring, which two devices can make by
+ * each moving a folder into the other's.
+ */
+export function folderTree(folders) {
+  const byId = new Map(folders.map(f => [f.id, f]));
+  const parent = f => {
+    const ring = [];
+    for (let x = byId.get(f.parent); x; x = byId.get(x.parent)) {
+      if (x.id === f.id) return f.id < ring.sort()[0] || !ring.length ? null : f.parent;
+      if (ring.includes(x.id)) break; // above f there is a ring that f isn't part of
+      ring.push(x.id);
+    }
+    return byId.has(f.parent) ? f.parent : null;
+  };
+  const kids = new Map();
+  for (const f of folders) {
+    const p = parent(f);
+    kids.set(p, [...(kids.get(p) ?? []), { id: f.id, name: f.name, parent: p }]);
+  }
+  const out = [];
+  const add = (id, path) => {
+    const list = (kids.get(id) ?? []).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }) || (a.id < b.id ? -1 : 1));
+    for (const f of list) {
+      const here = [...path, f.id];
+      out.push({ ...f, depth: path.length, path: here, kids: kids.get(f.id)?.length ?? 0 });
+      add(f.id, here);
+    }
+  };
+  add(null, []);
+  return out;
+}
+/** A folder can't go into itself or anything inside it. */
+export const canMoveFolder = (folders, id, to) => !to || !folderTree(folders).find(f => f.id === to)?.path.includes(id);
 
 /** What another app shared, from the page's address (see share_target in app.webmanifest). Null if nothing was. */
 export function readShare(query) {
@@ -192,10 +240,10 @@ export function fromTakeout(json, fileName) {
 }
 
 /** Merges parsed files into existing data. Pure: returns only what must be written. */
-export function planImport(files, notes, labels) {
+export function planImport(files, notes, labels, folders = []) {
   const byName = new Map(labels.map(l => [l.name.toLowerCase(), l.id]));
   const byId = new Map(notes.map(n => [n.id, n]));
-  const out = { notes: new Map(), labels: [], skipped: 0, unreadable: 0, attachments: 0 };
+  const out = { notes: new Map(), labels: [], folders: [], skipped: 0, unreadable: 0, attachments: 0 };
   const labelId = name => {
     const key = name.toLowerCase();
     if (!byName.has(key)) {
@@ -215,6 +263,9 @@ export function planImport(files, notes, labels) {
       const map = new Map();
       for (const l of Array.isArray(json.labels) ? json.labels : []) {
         if (str(l?.name).trim()) map.set(l.id, labelId(l.name.trim()));
+      }
+      for (const f of Array.isArray(json.folders) ? json.folders : []) {
+        if (str(f?.id) && str(f.name).trim() && ![...folders, ...out.folders].some(x => x.id === f.id)) out.folders.push({ id: f.id, name: f.name.trim(), parent: str(f.parent) || null });
       }
       for (const raw of json.notes) {
         const n = makeNote(raw);

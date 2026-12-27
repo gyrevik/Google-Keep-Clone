@@ -1,7 +1,7 @@
 // Pure sync rules. An entry describes one local record: { key, rev, v, sent, dirty, deleted }.
 //   rev:  last server version seen (0 = none)     v:    id of the local version
 //   sent: id of the version last pushed           dirty: has changes the server hasn't confirmed
-// Keys are "n:<note id>" and "l:<label id>".
+// Keys are "n:<note id>", "l:<label id>" and "f:<folder id>".
 
 const words = n => JSON.stringify([n.title, n.text, n.type, n.items]);
 

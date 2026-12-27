@@ -116,3 +116,10 @@ test('pages through many records, and by size', async () => {
   r = await call({ since: r.cursor });
   assert.deepEqual([r.changes[0].key, r.more], ['n:b2', false]);
 });
+
+test('folders go only to devices that ask for them', async () => {
+  const t = makeServer(), a = await t.signIn('a@x.test');
+  await a.sync({ since: 0, folders: true, push: [rec('n:1', 0, 'n'), rec('f:1', 0, 'f')] });
+  assert.deepEqual((await a.sync({ since: 0, folders: true })).changes.map(c => c.key).sort(), ['f:1', 'n:1']);
+  assert.deepEqual((await a.sync({ since: 0 })).changes.map(c => c.key), ['n:1']);
+});

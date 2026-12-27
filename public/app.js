@@ -7,7 +7,7 @@ import { conflictCopy, mergeDuplicateLabels } from './merge.js';
 const $ = id => document.getElementById(id);
 const [main, side, search, editor, labelsDlg, syncDlg, toastEl, file] = ['main', 'side', 'search', 'editor', 'labelsDlg', 'syncDlg', 'toast', 'file'].map($);
 const channel = new BroadcastChannel('focus-notes');
-let notes = [], labels = [], s = { ...L.DEFAULTS };
+let notes = [], labels = [], folders = [], s = { ...L.DEFAULTS };
 let everywhere = false; // search results from outside the current view
 let syncStatus = { state: 'off', message: '' };
 let closed = false; // this tab's notes are no longer the ones on this device
@@ -39,6 +39,11 @@ const PATHS = {
   list: 'M4 5h4v4H4zM4 15h4v4H4zM12 7h8M12 17h8',
   x: 'M6 6l12 12M18 6 6 18',
   sync: 'M4 11a8 8 0 0 1 14-4l2 2M20 4v5h-5M20 13a8 8 0 0 1-14 4l-2-2M4 20v-5h5',
+  folder: 'M3 6h6l2 3h10v10H3z',
+  folderPlus: 'M3 6h6l2 3h10v10H3zM12 11v6M9 14h6',
+  move: 'M3 6h6l2 3h10v10H3zM8 14h7M12.500 11.500 15 14l-2.500 2.500',
+  pencil: 'M4 20l1-4L16 5l3 3L8 19z',
+  open: 'M9 6l6 6-6 6',
   restore: 'M4 10h11a5 5 0 0 1 0 10h-4M8 6l-4 4 4 4',
 };
 function icon(name) {
@@ -71,6 +76,7 @@ function enter() {
 for (const b of document.querySelectorAll('[data-try]')) b.onclick = () => { enter(); scrollTo(0, 0); render(); document.querySelector('[data-k=new]').focus(); };
 
 /* ---------- state ---------- */
+const getFolder = id => folders.find(f => f.id === id);
 const getNote = id => notes.find(n => n.id === id);
 const sorted = () => [...labels].sort((a, b) => a.name.localeCompare(b.name));
 const visible = () => L.selectNotes(notes, labels, s, search.value, everywhere);
@@ -84,6 +90,8 @@ async function commit(change) {
   if (closed) return false;
   notes = upsert(notes, change.notes).filter(n => !change.delNotes?.includes(n.id));
   labels = upsert(labels, change.labels).filter(l => !change.delLabels?.includes(l.id));
+  folders = upsert(folders, change.folders).filter(f => !change.delFolders?.includes(f.id));
+  if (s.view === 'folder' && !getFolder(s.folder)) s = { ...s, view: 'notes', folder: null };
   s.selected = s.selected.filter(id => id === L.UNLABELED || labels.some(l => l.id === id));
   s = L.defaultView(s, labels);
   enter();
@@ -112,12 +120,13 @@ function setSettings(next) {
 async function reload() {
   const data = await store.load();
   labels = data.labels;
-  const known = new Set(labels.map(l => l.id));
-  notes = data.notes.map(n => ({ ...n, labels: n.labels.filter(id => known.has(id)) }));
+  folders = data.folders;
+  const known = new Set([...labels, ...folders].map(x => x.id));
+  notes = data.notes.map(n => ({ ...n, labels: n.labels.filter(id => known.has(id)), folder: known.has(n.folder) ? n.folder : null }));
   let raw = null;
   try { raw = JSON.parse(localStorage.getItem('focus-notes-settings')); } catch { /* use defaults */ }
-  s = L.cleanSettings(raw, labels);
-  if (notes.length || await store.owner()) enter();
+  s = L.cleanSettings(raw, labels, folders);
+  if (notes.length || folders.length || await store.owner()) enter();
   render();
 }
 async function addLabel(name) {
@@ -128,6 +137,78 @@ async function addLabel(name) {
   const l = { id: crypto.randomUUID(), name };
   await commit({ labels: [l] });
   return l.id;
+}
+
+/* ---------- folders ---------- */
+const openFolder = id => setSettings(id ? { ...s, view: 'folder', folder: id } : { ...s, view: 'notes', folder: null });
+const folderName = id => getFolder(id)?.name ?? 'Notes';
+function moveNote(id, to) {
+  const n = getNote(id), from = n?.folder ?? null;
+  if (!n || from === to) return;
+  flag(id, { folder: to }, to ? `Moved to ${folderName(to)}` : `Taken out of ${folderName(from)}`, { folder: from });
+}
+function moveFolder(id, to) {
+  const f = getFolder(id), from = f?.parent ?? null;
+  if (!f || from === to || !L.canMoveFolder(folders, id, to)) return;
+  const put = parent => { const cur = getFolder(id); if (cur && L.canMoveFolder(folders, id, parent)) commit({ folders: [{ ...cur, parent }] }); };
+  put(to);
+  toast(to ? `${f.name} moved into ${folderName(to)}` : `${f.name} moved to the top`, 'Undo', () => put(from));
+}
+/** A small form for a folder's name; `folder` is the one to rename, or null to make one inside `parent`. */
+function nameFolder(anchor, folder, parent = null) {
+  const input = h('input', { value: folder?.name ?? '', placeholder: 'Folder name', 'aria-label': 'Folder name', autocomplete: 'off', required: '', maxlength: '200' });
+  const menu = h('form', { class: 'menu', onsubmit: e => {
+    e.preventDefault();
+    const name = input.value.trim();
+    if (!name) return;
+    menu.hidePopover();
+    const cur = folder && getFolder(folder.id);
+    if (folder && !cur) return;
+    commit({ folders: [cur ? { ...cur, name } : { id: crypto.randomUUID(), name, parent }] });
+    if (parent && s.closed.includes(parent)) toggleFolder(parent);
+  } }, input, h('div', { class: 'foot' }, h('button', {}, folder ? 'Rename' : 'Create')));
+  openMenu(anchor, menu);
+  input.focus();
+  input.select();
+}
+function deleteFolder(id) {
+  const f = L.folderTree(folders).find(x => x.id === id);
+  if (!f) return;
+  const kids = folders.filter(x => x.parent === id), inside = notes.filter(n => n.folder === id);
+  if (!confirm(`Delete the folder "${f.name}"?${kids.length || inside.length ? ` No notes are deleted: what's inside moves up to ${folderName(f.parent)}.` : ''}`)) return;
+  if (s.folder === id) s = { ...s, view: f.parent ? 'folder' : 'notes', folder: f.parent };
+  commit({ delFolders: [id], folders: kids.map(x => ({ ...x, parent: f.parent })), notes: inside.map(n => ({ ...n, folder: f.parent })) });
+  setSettings(s);
+}
+/** Lists all folders to pick from; `current` can't be picked. */
+function folderMenu(anchor, current, allowed, pick) {
+  const row = (id, name, depth) => {
+    const b = h('button', { type: 'button', class: 'nav', disabled: id === current || !allowed(id), onclick: () => { menu.hidePopover(); pick(id); } }, icon(id ? 'folder' : 'note'), h('span', { class: 'name' }, name));
+    b.style.paddingLeft = `${8 + depth * 14}px`;
+    return b;
+  };
+  const menu = h('div', { class: 'menu' }, row(null, 'No folder', 0), L.folderTree(folders).map(f => row(f.id, f.name, f.depth)),
+    !folders.length && h('p', { class: 'dim' }, 'Make a folder first: New, next to Folders in the sidebar.'));
+  openMenu(anchor, menu);
+  menu.querySelector('button:enabled')?.focus();
+}
+const toggleFolder = id => setSettings({ ...s, closed: s.closed.includes(id) ? s.closed.filter(x => x !== id) : [...s.closed, id] });
+const countIn = id => notes.filter(n => n.folder === id && !n.trashed && !n.archived && !(s.conceal && n.hidden)).length;
+function folderTiles(parent) {
+  const list = L.folderTree(folders).filter(f => f.parent === parent);
+  return list.length ? h('div', { class: `folders${parent ? '' : ' roots'}` }, list.map(f => h('button', { class: 'tile', 'data-folder': f.id, 'data-drop': f.id, 'data-k': `t${f.id}`, onclick: () => openFolder(f.id) },
+    icon('folder'), h('span', { class: 'name' }, f.name), h('span', { class: 'count' }, String(countIn(f.id)))))) : '';
+}
+function folderHead() {
+  const tree = L.folderTree(folders), f = tree.find(x => x.id === s.folder);
+  return h('div', { class: 'crumbs' },
+    h('nav', { 'aria-label': 'Folder' }, h('button', { 'data-drop': '', onclick: () => openFolder(null) }, 'Notes'),
+      f.path.flatMap(id => ['/', h('button', { 'data-drop': id, 'aria-current': id === f.id ? 'page' : null, onclick: () => openFolder(id) }, folderName(id))])),
+    h('span', {},
+      iconBtn('folderPlus', 'New folder in here', e => nameFolder(e.currentTarget, null, f.id)),
+      iconBtn('pencil', 'Rename folder', e => nameFolder(e.currentTarget, f)),
+      iconBtn('move', 'Move folder', e => folderMenu(e.currentTarget, f.parent, to => L.canMoveFolder(folders, f.id, to), to => moveFolder(f.id, to))),
+      iconBtn('trash', 'Delete folder', () => deleteFolder(f.id))));
 }
 
 /* ---------- note actions ---------- */
@@ -164,6 +245,7 @@ function actions(n, inEditor) {
   return [
     iconBtn('pin', n.pinned ? 'Unpin' : 'Pin', () => change(n, { pinned: !getLive(n).pinned }), { 'aria-pressed': String(n.pinned), 'data-k': `pin${n.id}` }),
     iconBtn('tag', 'Labels', e => labelMenu(e.currentTarget, n)),
+    iconBtn('move', 'Move to folder', e => folderMenu(e.currentTarget, getLive(n).folder ?? null, () => true, to => (inEditor ? change(n, { folder: to }) : moveNote(n.id, to)))),
     iconBtn('color', 'Color', e => colorMenu(e.currentTarget, n)),
     iconBtn(n.hidden ? 'eye' : 'hide', n.hidden ? 'Unhide' : 'Hide', leave(toggleHidden)),
     iconBtn('archive', n.archived ? 'Unarchive' : 'Archive', leave(c => flag(c.id, { archived: !c.archived }, c.archived ? 'Note unarchived' : 'Note archived', { archived: c.archived }))),
@@ -217,7 +299,7 @@ function colorMenu(anchor, n) {
 
 /* ---------- editor ---------- */
 function newNote(type) {
-  openEditor(L.makeNote({ type, labels: L.labelsForNewNote(s), items: type === 'list' ? [{ text: '', done: false }] : [] }), true);
+  openEditor(L.makeNote({ type, labels: L.labelsForNewNote(s), folder: s.view === 'folder' ? s.folder : null, items: type === 'list' ? [{ text: '', done: false }] : [] }), true);
 }
 function openEditor(note, isNew = false) {
   ed = { note: structuredClone(note), isNew, dirty: false, timer: 0 };
@@ -509,7 +591,7 @@ async function saveShared() {
 
 /* ---------- import / export ---------- */
 function exportBackup() {
-  const url = URL.createObjectURL(new Blob([JSON.stringify({ app: 'focus-notes', version: 1, labels, notes }, null, 1)], { type: 'application/json' }));
+  const url = URL.createObjectURL(new Blob([JSON.stringify({ app: 'focus-notes', version: 1, labels, folders, notes }, null, 1)], { type: 'application/json' }));
   h('a', { href: url, download: `notelamp-${new Date().toISOString().slice(0, 10)}.json` }).click();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
@@ -519,8 +601,8 @@ file.addEventListener('change', async () => {
   }));
   file.value = '';
   if (!files.length) return;
-  const p = L.planImport(files, notes, labels);
-  if (!await commit({ notes: p.notes, labels: p.labels })) return;
+  const p = L.planImport(files, notes, labels, folders);
+  if (!await commit({ notes: p.notes, labels: p.labels, folders: p.folders })) return;
   toast([
     `Notes imported: ${p.notes.length}`,
     p.skipped && `already here: ${p.skipped}`,
@@ -532,7 +614,8 @@ file.addEventListener('change', async () => {
 /* ---------- rendering ---------- */
 function chips(n) {
   const mine = sorted().filter(l => n.labels.includes(l.id));
-  return mine.length ? h('div', { class: 'chips' }, mine.map(l => h('span', { class: 'chip' }, l.name))) : '';
+  const f = n.folder !== s.folder || s.view !== 'folder' ? getFolder(n.folder) : null;
+  return mine.length || f ? h('div', { class: 'chips' }, f && h('span', { class: 'chip in' }, icon('folder'), f.name), mine.map(l => h('span', { class: 'chip' }, l.name))) : '';
 }
 const linked = text => L.splitLinks(text).map(p => (p.url ? h('a', { href: p.url, target: '_blank', rel: 'noopener noreferrer' }, p.url) : p));
 function card(n) {
@@ -554,11 +637,18 @@ function card(n) {
     onkeydown: e => { if (e.key === 'Enter' && e.target === e.currentTarget) { e.preventDefault(); open(); } },
   }, n.title && h('h3', {}, n.title), body, chips(n), h('div', { class: 'acts' }, actions(n)));
 }
-const drag = makeDraggable(main, {
+const drag = makeDraggable(main, side, {
   canDrag: () => s.view !== 'trash' && !(narrow.matches && !document.body.classList.contains('noside')),
   drop: (order, id) => {
     const moved = L.placeNote(order.map(getNote).filter(Boolean), id);
     if (moved.length) commit({ notes: moved });
+  },
+  canPut: (kind, id, to) => (kind === 'note' || L.canMoveFolder(folders, id, to)),
+  put: (kind, id, to) => (kind === 'note' ? moveNote(id, to) : moveFolder(id, to)),
+  linger: id => {
+    if (!s.closed.includes(id)) return;
+    s = { ...s, closed: s.closed.filter(x => x !== id) };
+    renderSide();
   },
   ended: () => render(),
 });
@@ -574,7 +664,9 @@ function emptyState() {
   if (search.value.trim()) return ['No matches in this view', ''];
   if (s.view === 'trash') return ['Trash is empty', ''];
   if (s.view === 'archive') return ['No archived notes', ''];
+  if (s.view === 'folder') return ['No notes in this folder', 'Drag notes onto it, or write one here.'];
   if (!notes.length) return ['Ready when you are', 'Write a note, or use Import to bring in notes from Google Keep.'];
+  if (L.isInbox(s) && notes.some(n => n.folder)) return ['Everything is put away', 'Open a folder or pick a label to see its notes.'];
   if (!s.selected.length && s.focus) return ['Nothing selected', 'Pick a label on the left to see its notes. Pick several to narrow down.'];
   if (s.selected.length > 1 && s.match === 'all') return ['No notes have all of these labels', 'Switch to Any to see notes with at least one.'];
   return ['No notes here', ''];
@@ -584,12 +676,15 @@ function emptyTrash() {
   if (confirm(`Delete everything in the trash (${ids.length}) forever? This cannot be undone.`)) commit({ delNotes: ids });
 }
 function renderMain() {
-  if (drag.active()) return; // drawn again when the note is dropped
+  if (drag.active()) return;
   const scroll = main.scrollTop;
   const { shown, elsewhere } = visible();
   const out = [];
-  if (s.view === 'notes') {
+  const writable = s.view === 'notes' || s.view === 'folder';
+  if (s.view === 'folder') out.push(folderHead());
+  if (writable) {
     out.push(h('div', { class: 'composer' }, h('button', { 'data-k': 'new', onclick: () => newNote('text') }, 'Take a note…'), iconBtn('list', 'New list', () => newNote('list'))));
+    if (!search.value.trim()) out.push(folderTiles(s.view === 'folder' ? s.folder : null));
   }
   if (s.view === 'trash' && shown.length && !search.value.trim()) {
     out.push(h('div', { class: 'bar' }, h('button', { onclick: emptyTrash }, 'Empty trash')));
@@ -602,7 +697,7 @@ function renderMain() {
     const [title, hint] = emptyState();
     out.push(h('div', { class: 'empty' }, h('b', {}, title), hint));
   }
-  const pinned = s.view === 'notes' ? shown.filter(n => n.pinned) : [];
+  const pinned = writable ? shown.filter(n => n.pinned) : [];
   const rest = shown.filter(n => !pinned.includes(n));
   if (pinned.length) out.push(h('h2', {}, 'Pinned'), h('div', { class: 'grid' }, pinned.map(card)));
   if (pinned.length && rest.length) out.push(h('h2', {}, 'Others'));
@@ -615,6 +710,8 @@ function renderSide() {
   const scroll = side.scrollTop;
   const active = notes.filter(n => !n.trashed && !n.archived && !(s.conceal && n.hidden));
   const inNotes = s.view === 'notes';
+  // What the default view leaves out isn't counted there either.
+  const loose = id => n => !(inNotes && L.isInbox(s) && s.selected.includes(id) && n.folder);
   const nav = (ic, name, on, onclick, k, count) => h('button', { class: 'nav', 'aria-pressed': String(on), 'data-k': k, onclick },
     icon(ic), h('span', { class: 'name' }, name), count != null && h('span', { class: 'count' }, String(count)));
   const label = (ic, id, name, count) => nav(ic, name, inNotes && s.selected.includes(id), () => setSettings(L.clickLabel(s, id)), `l${id}`, count);
@@ -622,15 +719,29 @@ function renderSide() {
     h('input', { type: 'checkbox', role: 'switch', checked: s[key], 'data-k': key, onchange: e => setSettings({ ...s, [key]: e.target.checked }) }));
   const seg = (m, name, title) => h('button', { 'aria-pressed': String(s.match === m), 'data-k': `m${m}`, title, onclick: () => setSettings(L.setMatch(s, m)) }, name);
 
+  const notesNav = nav('note', 'Notes', inNotes && (s.auto || !s.selected.length), () => setSettings(L.clickNotes(s)), 'notes');
+  notesNav.dataset.drop = ''; // dropping something here takes it out of its folder
+  const tree = L.folderTree(folders);
+  const folderRow = f => {
+    const shut = s.closed.includes(f.id);
+    const b = nav('folder', f.name, s.view === 'folder' && s.folder === f.id, () => openFolder(f.id), `f${f.id}`, countIn(f.id));
+    Object.assign(b.dataset, { folder: f.id, drop: f.id });
+    const row = h('div', { class: 'branch' }, f.kids ? h('button', { class: 'icon twist', 'aria-expanded': String(!shut), 'aria-label': `Subfolders of ${f.name}`, 'data-k': `x${f.id}`, onclick: () => toggleFolder(f.id) }, icon('open')) : h('span', { class: 'twist' }), b);
+    row.style.paddingLeft = `${Math.min(f.depth, 8) * 14}px`;
+    return row;
+  };
+
   side.replaceChildren(
-    nav('note', 'Notes', inNotes && (s.auto || !s.selected.length), () => setSettings(L.clickNotes(s)), 'notes'),
+    notesNav,
+    h('div', { class: 'sec' }, 'Folders', h('button', { onclick: e => nameFolder(e.currentTarget, null) }, 'New')),
+    ...tree.filter(f => !f.path.slice(0, -1).some(id => s.closed.includes(id))).map(folderRow),
     h('div', { class: 'sec' }, 'Labels', h('span', {},
       s.selected.length > 0 && h('button', { onclick: () => setSettings({ ...s, auto: false, selected: [] }) }, 'Clear'),
       h('button', { onclick: openLabels }, 'Edit'))),
     s.selected.length > 1 ? h('div', { class: 'sec tight' }, 'Match', h('span', { class: 'seg' },
       seg('all', 'All', 'Notes with every selected label'), seg('any', 'Any', 'Notes with at least one selected label'))) : '',
-    ...sorted().map(l => label('tag', l.id, l.name, active.filter(n => n.labels.includes(l.id)).length)),
-    label('untag', L.UNLABELED, 'Unlabeled', active.filter(n => !n.labels.length).length),
+    ...sorted().map(l => label('tag', l.id, l.name, active.filter(n => n.labels.includes(l.id)).filter(loose(l.id)).length)),
+    label('untag', L.UNLABELED, 'Unlabeled', active.filter(n => !n.labels.length).filter(loose(L.UNLABELED)).length),
     h('div', { class: 'sec' }, 'View'),
     toggle('focus', 'Focus mode', s.focus ? 'Only selected labels show' : 'All notes show, like Keep'),
     toggle('sticky', 'Sticky labels', s.sticky ? 'Clicks add up' : 'One label at a time'),
@@ -647,6 +758,7 @@ function renderSide() {
   side.scrollTop = scroll;
 }
 function render() {
+  if (drag.active()) return; // done when the drag ends
   const key = document.activeElement?.dataset?.k;
   renderSide();
   renderMain();

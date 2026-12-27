@@ -144,3 +144,29 @@ test('moving works between notes of the same moment, and any number of times', (
     assert.deepEqual(show(), order);
   }
 });
+
+test('folders: tree order, rings and lost parents, what can go where', () => {
+  const f = (id, parent = null, name = id) => ({ id, name, parent });
+  const show = list => L.folderTree(list).map(x => '-'.repeat(x.depth) + x.name).join(' ');
+  assert.equal(show([f('b'), f('a2', 'a', 'v10'), f('a'), f('a1', 'a', 'v9'), f('x', 'a1')]), 'a -v9 --x -v10 b');
+  assert.equal(show([f('a', 'gone')]), 'a');
+  assert.equal(show([f('a', 'a')]), 'a');
+  assert.equal(show([f('a', 'b'), f('b', 'a'), f('c', 'b')]), 'a -b --c'); // each moved into the other
+  assert.equal(show([f('c', 'b'), f('b', 'a'), f('a', 'c'), f('d', 'c')]), 'a -b --c ---d');
+  const list = [f('a'), f('b', 'a'), f('c', 'b'), f('d')];
+  assert.deepEqual([['a', 'c'], ['a', 'a'], ['c', 'a'], ['b', 'd'], ['c', null]].map(([id, to]) => L.canMoveFolder(list, id, to)), [false, false, true, true, true]);
+});
+
+test('folders: the default view leaves put-away notes out, labels and search find them', () => {
+  const all = [L.makeNote({ id: 'loose' }), L.makeNote({ id: 'put', folder: 'f', labels: ['w'] }), L.makeNote({ id: 'bare', folder: 'f' }), L.makeNote({ id: 'old', folder: 'f', archived: true })];
+  const folders = [{ id: 'f', name: 'F', parent: null }], w = [{ id: 'w', name: 'work' }];
+  const see = (raw, q, e) => L.selectNotes(all, w, L.cleanSettings(raw, w, folders), q, e).shown.map(n => n.id).sort().join();
+  assert.equal(see(null), 'loose');
+  assert.equal(see({ view: 'folder', folder: 'f' }), 'bare,put');
+  assert.equal(see({ view: 'folder', folder: 'gone' }), 'loose');
+  assert.equal(see({ auto: false, selected: ['w'] }), 'put');
+  assert.equal(see({ focus: false }), 'bare,loose,put');
+  assert.equal(see(null, 'work', true), 'put');
+  const p = L.planImport([{ name: 'b', json: JSON.parse(JSON.stringify({ app: 'focus-notes', notes: all, labels: w, folders })) }], [], []);
+  assert.deepEqual([p.folders, p.notes.find(n => n.id === 'put').folder], [folders, 'f']);
+});

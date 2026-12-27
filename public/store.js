@@ -4,7 +4,7 @@ import { decide, conflictCopy } from './merge.js';
 
 let dbp;
 const open = () => (dbp ??= new Promise((ok, no) => {
-  const r = indexedDB.open('focus-notes', 2);
+  const r = indexedDB.open('focus-notes', 3);
   r.onupgradeneeded = e => {
     const db = r.result;
     if (e.oldVersion < 1) {
@@ -14,6 +14,12 @@ const open = () => (dbp ??= new Promise((ok, no) => {
     if (e.oldVersion < 2) {
       db.createObjectStore('sync', { keyPath: 'key' });
       db.createObjectStore('meta');
+    }
+    if (e.oldVersion < 3) {
+      db.createObjectStore('folders', { keyPath: 'id' });
+      // The server kept folders from older versions, so go through everything once more to get them.
+      const meta = r.transaction.objectStore('meta'), old = meta.get('sync');
+      old.onsuccess = () => { if (old.result) meta.put({ ...old.result, cursor: 0 }, 'sync'); };
     }
   };
   r.onblocked = () => no(new Error('Close other Notelamp tabs, then reload'));
@@ -47,27 +53,28 @@ async function inTx(names, mode, fn) {
     throw e;
   }
 }
-const ALL = ['notes', 'labels', 'sync', 'meta'];
-const storeOf = key => (key.startsWith('n:') ? 'notes' : 'labels');
+const ALL = ['notes', 'labels', 'folders', 'sync', 'meta'];
+const KINDS = { n: 'notes', l: 'labels', f: 'folders' };
+const storeOf = key => KINDS[key[0]];
 const uuid = () => crypto.randomUUID();
 
-export const load = () => inTx(['notes', 'labels'], 'readonly', async st => {
-  const [notes, labels] = await Promise.all([req(st('notes').getAll()), req(st('labels').getAll())]);
-  return { notes, labels };
+export const load = () => inTx(Object.values(KINDS), 'readonly', async st => {
+  const [notes, labels, folders] = await Promise.all(Object.values(KINDS).map(name => req(st(name).getAll())));
+  return { notes, labels, folders };
 });
 
 /** One atomic write, marking each record as changed. */
-export const write = ({ notes = [], labels = [], delNotes = [], delLabels = [] }) => inTx(ALL, 'readwrite', async st => {
+export const write = ({ notes = [], labels = [], folders = [], delNotes = [], delLabels = [], delFolders = [] }) => inTx(ALL, 'readwrite', async st => {
   const touch = async (key, deleted) => {
     const old = await req(st('sync').get(key));
     if (deleted && !old?.rev && !old?.sent) return req(st('sync').delete(key)); // the server never saw it
     return req(st('sync').put({ key, rev: 0, sent: null, ...old, v: uuid(), dirty: true, deleted }));
   };
   const jobs = [];
-  for (const n of notes) jobs.push(req(st('notes').put(n)), touch(`n:${n.id}`, false));
-  for (const l of labels) jobs.push(req(st('labels').put(l)), touch(`l:${l.id}`, false));
-  for (const id of delNotes) jobs.push(req(st('notes').delete(id)), touch(`n:${id}`, true));
-  for (const id of delLabels) jobs.push(req(st('labels').delete(id)), touch(`l:${id}`, true));
+  for (const [kind, put, del] of [['n', notes, delNotes], ['l', labels, delLabels], ['f', folders, delFolders]]) {
+    for (const x of put) jobs.push(req(st(KINDS[kind]).put(x)), touch(`${kind}:${x.id}`, false));
+    for (const id of del) jobs.push(req(st(KINDS[kind]).delete(id)), touch(`${kind}:${id}`, true));
+  }
   await Promise.all(jobs);
 });
 
@@ -81,7 +88,8 @@ export const clear = () => inTx(ALL, 'readwrite', st => Promise.all(ALL.map(name
 /** True if something here hasn't reached the server. */
 export const hasUnsynced = () => inTx(ALL, 'readonly', async st => {
   const entries = new Map((await req(st('sync').getAll())).map(e => [e.key, e]));
-  const keys = [...(await req(st('notes').getAllKeys())).map(id => `n:${id}`), ...(await req(st('labels').getAllKeys())).map(id => `l:${id}`)];
+  const keys = [];
+  for (const [kind, name] of Object.entries(KINDS)) keys.push(...(await req(st(name).getAllKeys())).map(id => `${kind}:${id}`));
   return keys.some(k => !entries.has(k)) || [...entries.values()].some(e => e.dirty);
 });
 
@@ -95,8 +103,7 @@ export const resetSync = epoch => inTx(ALL, 'readwrite', async st => {
 export const takeDirty = (maxCount = 100, maxBytes = 1_000_000) => inTx(ALL, 'readwrite', async st => {
   const entries = new Map((await req(st('sync').getAll())).map(e => [e.key, e]));
   const data = new Map();
-  for (const l of await req(st('labels').getAll())) data.set(`l:${l.id}`, l);
-  for (const n of await req(st('notes').getAll())) data.set(`n:${n.id}`, n);
+  for (const [kind, name] of Object.entries(KINDS)) for (const x of await req(st(name).getAll())) data.set(`${kind}:${x.id}`, x);
   for (const key of data.keys()) if (!entries.has(key)) entries.set(key, { key, rev: 0, sent: null, v: uuid(), dirty: true, deleted: false });
   const out = [];
   let bytes = 0;
@@ -121,6 +128,7 @@ export const applyChanges = (changes, cursor) => inTx(ALL, 'readwrite', async st
   for (const r of changes) {
     const id = r.key.slice(2), target = st(storeOf(r.key));
     const entry = await req(st('sync').get(r.key));
+    if (entry?.rev >= r.rev) continue; // seen before
     const data = await req(target.get(id));
     const action = decide(entry, data, r);
     if (action === 'rebase') {

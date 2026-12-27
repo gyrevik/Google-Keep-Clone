@@ -43,7 +43,7 @@ export function createSync({ before, after, status, switched }) {
       const known = await store.syncState();
       let cursor = known.cursor, page, changes = [], met = true;
       do {
-        page = await post({ user: me.id, since: cursor, push });
+        page = await post({ user: me.id, since: cursor, push, folders: true });
         push = [];
         if (page.epoch !== known.epoch) { met = false; break; }
         cursor = page.cursor;

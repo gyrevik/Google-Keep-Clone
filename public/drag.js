@@ -1,13 +1,16 @@
-// Rearranging notes: drag with a mouse, press and hold on a touch screen, or Shift+arrow keys on a focused note.
+// Dragging with a mouse, or press and hold on a touch screen. Notes are rearranged among each other, or put in
+// a folder; folders are put in other folders. Shift+arrow keys move a focused note.
 // Other cards move around the dragged one, which stays in the page: removing it would end a touch.
-const HOLD_MS = 350, SLOP = 7, EDGE = 60;
+const HOLD_MS = 350, SLOP = 7, EDGE = 60, LINGER_MS = 700;
 
 /**
- * hooks: canDrag() says if this view can be rearranged; drop(ids, id) gets the group's new order and the
- * note that moved; ended() runs after every drag, also a cancelled one.
+ * Notes are `.note[data-id]`, folders `[data-folder]`, and places to drop either `[data-drop]` ('' = no folder).
+ * hooks: canDrag() says if this view can be rearranged; drop(ids, id) gets a group's new order and the note that
+ * moved; canPut/put(kind, id, folder) are for folders, kind is 'note' or 'folder'; linger(folder) is called when
+ * something is held over one; ended() runs after every drag, also a cancelled one.
  */
-export function makeDraggable(main, { canDrag, drop, ended }) {
-  let d = null; // { card, grid, id, type, x, y, dx, dy, ghost, over, timer, frame, before }
+export function makeDraggable(main, side, { canDrag, drop, canPut, put, linger, ended }) {
+  let d = null; // { kind, id, card, grid, type, x, y, dx, dy, ghost, over, target, timer, frame, before, wait }
   const cards = grid => [...grid.querySelectorAll(':scope > .note')];
   const ids = grid => cards(grid).map(c => c.dataset.id);
 
@@ -20,9 +23,9 @@ export function makeDraggable(main, { canDrag, drop, ended }) {
     const r = d.card.getBoundingClientRect();
     d.dx = d.x - r.left;
     d.dy = d.y - r.top;
-    d.before = ids(d.grid);
+    if (d.grid) d.before = ids(d.grid);
     d.ghost = d.card.cloneNode(true);
-    d.ghost.removeAttribute('data-k');
+    for (const k of ['data-k', 'data-id', 'data-folder', 'data-drop']) d.ghost.removeAttribute(k);
     d.ghost.setAttribute('aria-hidden', 'true');
     d.ghost.classList.add('lifted');
     d.ghost.style.width = `${r.width}px`;
@@ -34,9 +37,25 @@ export function makeDraggable(main, { canDrag, drop, ended }) {
     follow();
     d.frame = requestAnimationFrame(tick);
   }
+  function aim(el) {
+    if (el === d.target) return;
+    d.target?.classList.remove('target');
+    clearTimeout(d.wait);
+    d.target = el;
+    d.ghost.classList.toggle('small', !!el); // see what's under it
+    if (!el) return;
+    el.classList.add('target');
+    const id = el.dataset.drop;
+    // Redrawing the sidebar would end the touch of a folder dragged from there.
+    if (id && (d.kind === 'note' || d.type === 'mouse')) d.wait = setTimeout(() => linger(id), LINGER_MS);
+  }
   function follow() {
     d.ghost.style.transform = `translate(${d.x - d.dx}px, ${d.y - d.dy}px)`;
-    const hit = document.elementFromPoint(d.x, d.y)?.closest('.note');
+    const under = document.elementFromPoint(d.x, d.y);
+    const place = under?.closest('[data-drop]');
+    aim(place && canPut(d.kind, d.id, place.dataset.drop || null) ? place : null);
+    if (!d.grid || d.target) return;
+    const hit = under?.closest('.note');
     const target = hit && hit !== d.card && hit.parentElement === d.grid ? hit : null;
     // After a swap the same card may still be under the pointer; wait until it has left that card.
     if (target && target !== d.over) moveTo(d.card, target);
@@ -44,42 +63,58 @@ export function makeDraggable(main, { canDrag, drop, ended }) {
   }
   function tick() {
     if (!d?.ghost) return;
-    const r = main.getBoundingClientRect();
-    const speed = d.y < r.top + EDGE ? d.y - r.top - EDGE : d.y > r.bottom - EDGE ? d.y - r.bottom + EDGE : 0;
+    const box = [side, main].find(el => { const r = el.getBoundingClientRect(); return r.width && d.x >= r.left && d.x < r.right; });
+    const r = box?.getBoundingClientRect();
+    const speed = !box || (d.target && box === main) ? 0 : d.y < r.top + EDGE ? d.y - r.top - EDGE : d.y > r.bottom - EDGE ? d.y - r.bottom + EDGE : 0;
     if (speed) {
-      const was = main.scrollTop;
-      main.scrollTop += Math.max(-18, Math.min(18, speed / 4));
-      if (main.scrollTop !== was) follow();
+      const was = box.scrollTop;
+      box.scrollTop += Math.max(-18, Math.min(18, speed / 4));
+      if (box.scrollTop !== was) follow();
     }
     d.frame = requestAnimationFrame(tick);
   }
   function finish(keep) {
     if (!d) return;
-    const { card, grid, id, ghost, timer, frame, before } = d;
+    const { kind, id, card, grid, ghost, target, timer, wait, frame, before } = d;
     clearTimeout(timer);
+    clearTimeout(wait);
     cancelAnimationFrame(frame);
     d = null;
     if (!ghost) return;
     ghost.remove();
+    target?.classList.remove('target');
     card.classList.remove('gap');
     document.body.classList.remove('dragging');
-    // The click that follows letting go must not open the note.
+    // The click that follows letting go must not open anything.
     const stop = e => { e.stopPropagation(); e.preventDefault(); };
     addEventListener('click', stop, { capture: true, once: true });
     setTimeout(() => removeEventListener('click', stop, { capture: true }), 50);
-    const after = ids(grid);
-    if (keep && after.join() !== before.join()) drop(after, id);
+    if (keep && target) put(kind, id, target.dataset.drop || null);
+    else if (keep && grid) {
+      const after = ids(grid);
+      if (after.join() !== before.join()) drop(after, id);
+    }
     ended();
   }
 
-  main.addEventListener('pointerdown', e => {
-    const card = e.target.closest('.note');
-    if (d || !card || e.button || !e.isPrimary || !canDrag()) return;
-    // On a touch screen, holding a link keeps the browser's own menu.
-    if (e.target.closest(e.pointerType === 'mouse' ? 'button, input' : 'button, input, a')) return;
-    d = { card, grid: card.parentElement, id: card.dataset.id, type: e.pointerType, pointer: e.pointerId, x: e.clientX, y: e.clientY };
+  function down(e) {
+    if (d || e.button || !e.isPrimary) return;
+    const folder = e.target.closest('[data-folder]'), note = e.target.closest('.note');
+    if (folder) d = { kind: 'folder', card: folder, id: folder.dataset.folder };
+    else {
+      if (!note || !canDrag()) return;
+      // On a touch screen, holding a link keeps the browser's own menu.
+      if (e.target.closest(e.pointerType === 'mouse' ? 'button, input' : 'button, input, a')) return;
+      d = { kind: 'note', card: note, id: note.dataset.id, grid: note.parentElement };
+    }
+    Object.assign(d, { type: e.pointerType, pointer: e.pointerId, x: e.clientX, y: e.clientY });
     if (d.type !== 'mouse') d.timer = setTimeout(lift, HOLD_MS);
-  });
+  }
+  for (const el of [main, side]) {
+    el.addEventListener('pointerdown', down);
+    el.addEventListener('touchmove', e => { if (d?.ghost) e.preventDefault(); }, { passive: false }); // don't scroll
+    el.addEventListener('contextmenu', e => { if (d && d.type !== 'mouse') e.preventDefault(); });
+  }
   addEventListener('pointermove', e => {
     if (e.pointerId !== d?.pointer) return;
     const far = Math.hypot(e.clientX - d.x, e.clientY - d.y) > SLOP;
@@ -96,8 +131,6 @@ export function makeDraggable(main, { canDrag, drop, ended }) {
   addEventListener('keydown', e => {
     if (e.key === 'Escape' && d?.ghost) { e.preventDefault(); finish(false); }
   }, true);
-  main.addEventListener('touchmove', e => { if (d?.ghost) e.preventDefault(); }, { passive: false }); // don't scroll
-  main.addEventListener('contextmenu', e => { if (d && d.type !== 'mouse') e.preventDefault(); });
   main.addEventListener('dragstart', e => { if (e.target.closest?.('.note')) e.preventDefault(); }); // links
 
   main.addEventListener('keydown', e => {
