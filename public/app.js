@@ -765,7 +765,7 @@ function renderSide() {
     label('untag', L.UNLABELED, 'Unlabeled', active.filter(n => !n.labels.length).filter(loose(L.UNLABELED)).length),
     h('div', { class: 'sec' }, 'View'),
     toggle('focus', 'Focus mode', s.focus ? 'Only selected labels show' : 'All notes show, like Keep'),
-    toggle('sticky', 'Sticky labels', s.sticky ? 'Clicks add up' : 'One label at a time'),
+    toggle('sticky', 'Select several labels', s.sticky ? 'Show notes by label combination' : 'One label at a time'),
     toggle('conceal', 'Conceal hidden notes', s.conceal ? 'Hidden notes are gone' : 'Hidden notes show dimmed'),
     h('div', { class: 'sec' }, 'More'),
     nav('archive', 'Archive', s.view === 'archive', () => setSettings({ ...s, view: 'archive' }), 'archive'),

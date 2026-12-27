@@ -10,7 +10,7 @@ The user guide is `public/help.html`. Update it when something it describes chan
 
 ## The three switches
 - **Focus mode**: on, only notes with the selected labels show. It starts with "Links" and Unlabeled; click **Notes** to get back to that. Off, all notes show, like Keep.
-- **Sticky labels**: on, label clicks add up; choose All or Any matching. Off, one label at a time.
+- **Select several labels** (`sticky` in the code): on, label clicks add up; choose All or Any matching. Off, one label at a time.
 - **Conceal hidden notes**: on, notes marked Hide disappear. Off, they show dimmed. This is not security.
 
 Trash always shows everything in it, and is never emptied automatically.
